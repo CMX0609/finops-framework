@@ -1,6 +1,6 @@
 # STATE.md — FinOps Framework FYP build
 
-Last updated: 2026-11-20 20:10 MYT (foundation parts 1-2 deployed; part 3 first attempt rolled back, fix prepared)
+Last updated: 2026-11-20 21:20 MYT (foundation Phase 1 complete; Config evaluations proven)
 Build spec: FYP Development Plan 6.0_Final. Intent: Investigation Report (TP071180).
 All values below come from console screens and command output pasted during the session, not from memory.
 
@@ -8,11 +8,13 @@ All values below come from console screens and command output pasted during the 
 
 - **Phase:** 1 — Environment, governance and IAM
 - **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv
-- **Not started:** both SAM stacks, design document, least-privilege test, Pricing Calculator estimate
+- **Foundation:** Phase 1 resources deployed (parts 1-3, 2026-11-20)
+- **Not started:** framework stack (IAM roles), design document, least-privilege test, deploy.sh, Pricing Calculator estimate
 
 ## Exact next step
 
-**Step 1.12 (retry):** redeploy foundation part 3 with the fixed template (recorder `default` using the existing AWSServiceRoleForConfig, delivery channel to config/ with no dependency on the recorder, rules ec2-volume-inuse-check, eip-attached, required-tags). Command: `sam deploy --config-env foundation`. Then check the recorder is recording and the rules return evaluations (test volume).
+**Step 1.13 (from 2026-11-21 about 15:40 MYT):** Billing and Cost Management → Cost allocation tags → User-defined. Check that Project and CostCenter are listed, activate both, then request a backfill from 2026-11-01 (Deviation D2).
+**Then Step 1.14:** start `template.yaml` (finops-framework stack) with one IAM role per function, role names as stack outputs.
 Design document note: required-tags scope is EC2 instance, EBS volume and RDS instance, because REQUIRED_TAGS does not support AWS::EC2::EIP.
 From 2026-11-21 about 15:40 MYT: check Billing → Cost allocation tags for Project and CostCenter, activate them, then backfill (D2).
 
@@ -54,7 +56,7 @@ From 2026-11-21 about 15:40 MYT: check Billing → Cost allocation tags for Proj
 | Anomaly subscription (existing, AWS-created) | Default-Services-Subscription, email chaimx94666@gmail.com. Left unchanged |
 | Compute Optimizer | Opted in, this account only, status Active. Enhanced infrastructure metrics off. Organizations trusted access not enabled, so the org-level account table shows "Cannot get accounts" (expected) |
 | Lambda Concurrent executions (ap-southeast-1) | Increase approved, case closed. Applied value 1000 (reported 2026-11-20) |
-| AWS Budget finops-dev-monthly | Not created yet (foundation) |
+| AWS Budget finops-dev-monthly | Created by finops-foundation 2026-11-20 (see Deployed resources) |
 
 ## Local toolchain (Windows 11)
 
@@ -85,16 +87,16 @@ From 2026-11-21 about 15:40 MYT: check Billing → Cost allocation tags for Proj
 | Item | Value |
 | --- | --- |
 | Path | C:\Users\Maxcm\finops-framework |
-| Branch / last commit | main / 107c7da "Initialise finops-framework repository" |
+| Branch / last commit | main / ebd836f "Foundation part 3: AWS Config recorder, delivery channel and managed rules (D3)" |
 | Folders | src/, layers/common/, tests/, scenarios/, docs/ (empty, so not yet tracked) |
-| Tracked files | .gitignore, requirements-dev.txt, STATE.md |
+| Tracked files | .gitignore, .gitattributes, requirements-dev.txt, STATE.md, foundation.yaml, samconfig.toml |
 | Remote | None (optional private GitHub repo not decided) |
 
 ## Deployed resources
 
 | Category | Status |
 | --- | --- |
-| CloudFormation stacks | finops-foundation (ap-southeast-1): part 1 CREATE_COMPLETE 2026-11-20 15:40 MYT, part 2 UPDATE_COMPLETE 2026-11-20 16:05 MYT, part 3 attempt 2026-11-20 19:23 MYT failed (ConfigRecorder NotStabilized, see D3), stack now UPDATE_ROLLBACK_COMPLETE (= part 2 state, updatable). aws-sam-cli-managed-default (SAM artifact bucket stack) |
+| CloudFormation stacks | finops-foundation (ap-southeast-1): part 1 CREATE_COMPLETE 2026-11-20 15:40 MYT, part 2 UPDATE_COMPLETE 2026-11-20 16:05 MYT, part 3 first attempt 2026-11-20 19:23 MYT rolled back (ConfigRecorder NotStabilized, see D3), part 3 retry UPDATE_COMPLETE 2026-11-20 20:03 MYT. aws-sam-cli-managed-default (SAM artifact bucket stack) |
 | Lambda functions | None |
 | DynamoDB tables | None |
 | SNS topics | finops-alerts: arn:aws:sns:ap-southeast-1:048792022733:finops-alerts. Email subscription arn:aws:sns:ap-southeast-1:048792022733:finops-alerts:12683cab-5c29-4d85-8976-ebda2ba3e56e to chaimx94666@gmail.com, confirmed through the CLI on 2026-11-20 (PendingConfirmation false, ConfirmationWasAuthenticated true). finops-anomaly-raw: arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw (no encryption, costalerts.amazonaws.com may publish) |
@@ -104,6 +106,7 @@ From 2026-11-21 about 15:40 MYT: check Billing → Cost allocation tags for Proj
 | CloudTrail | finops-trail: arn:aws:cloudtrail:ap-southeast-1:048792022733:trail/finops-trail. Multi-region, management events (All), global service events, log file validation on, prefix cloudtrail/. Pre-check showed no other trail. IsLogging true, first delivery 2026-11-20 16:12 MYT, no delivery error, files for ap-southeast-1 and us-east-1 |
 | Secrets | finops/approval-signing-key: arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix (64 alphanumeric characters, Retain) |
 | Stack exports | finops-foundation-AlertsTopicArn, finops-foundation-AnomalyRawTopicArn, finops-foundation-SigningKeySecretArn, finops-foundation-AuditBucketName, finops-foundation-AuditBucketArn |
+| AWS Config | Recorder `default` (role AWSServiceRoleForConfig, D3): recording true, last status SUCCESS, CONTINUOUS, resource types AWS::EC2::Instance, AWS::EC2::Volume, AWS::EC2::EIP, AWS::RDS::DBInstance, global types off. Delivery channel `default` to finops-audit-048792022733-ap-southeast-1, prefix config. Rules (all ACTIVE): ec2-volume-inuse-check (EC2_VOLUME_INUSE_CHECK, Volume), eip-attached (EIP_ATTACHED, EIP), required-tags (REQUIRED_TAGS, tag1Key CostCenter, Instance/Volume/RDS) |
 | Schedules | None |
 
 ## Parameter values
@@ -129,7 +132,7 @@ Nothing is deployed yet. These are the values decided so far for the first deplo
 | Budget exists with alert recipients set | finops-dev-monthly created 2026-11-20. Recipient check at M1 |
 | Every SNS email subscription confirmed through the CLI, with ConfirmationWasAuthenticated=true | finops-alerts: passed 2026-11-20. finops-approvals (Phase 3): pending |
 | Anomaly monitor Active, and the subscription points at the right monitor | Subscription finops-anomaly-sub points at monitor 9d0358a0-... (checked 2026-11-20). Confirm Active status in the console at M1 |
-| Config rules returning evaluations | Pending (part 3 retry) |
+| Config rules returning evaluations | **Passed 2026-11-20.** Rules ACTIVE. Recording proven: test volume vol-04fab5337b863f766 created 20:05:58, ResourceDiscovered 20:06:55, deleted by chai-admin 20:19:44 (CloudTrail), ResourceDeleted 20:21:19. Deleted before rule results were read. Retest passed 2026-11-20: vol-0a5be94368a974014 (gp3 1 GiB, no CostCenter tag) reported NON_COMPLIANT by ec2-volume-inuse-check and required-tags at 21:02:40; volume deleted afterwards (describe-volumes returns InvalidVolume.NotFound) |
 | CloudTrail log files landing in the audit bucket | Passed 2026-11-20 (ap-southeast-1 and us-east-1 .json.gz files under cloudtrail/AWSLogs/048792022733/CloudTrail/) |
 | Signing-key secret exists with a generated value | Passed 2026-11-20 (created by GenerateSecretString; describe-secret confirms it exists) |
 | Least-privilege simulator matrix passes under LAB and PRODUCTION | Pending |
@@ -143,7 +146,7 @@ Nothing is deployed yet. These are the values decided so far for the first deplo
 | --- | --- | --- | --- | --- |
 | D1 | AWS Organizations created (management account only) | IAM Identity Center permission sets need an organization instance. An account instance doesn't support AWS account access | None on stack design. Compute Optimizer opted in for "this account only" | 2026-11-09 |
 | D2 | Project and CostCenter cost allocation tags activated after the first foundation deploy, not on day 1 | AWS lists a tag key for activation only after it is applied to a resource (up to 24 hours), so a new untagged account has nothing to activate | Activate within about 24 hours of the first foundation deploy, then backfill to the start of the month. No tagged cost history lost | 2026-11-09 |
-| D3 | AWSServiceRoleForConfig not managed by finops-foundation; the recorder references it by ARN | First part 3 deploy (2026-11-20 19:23) failed: the delivery channel depended on the recorder, but CloudFormation counts a recorder as created only once it records, which needs a channel (deadlock, NotStabilized after ~30 min). Rollback kept the role (DeletionPolicy Retain), so creating it again would fail with "role name has been taken" | None on behaviour. Template fixed: no channel-to-recorder dependency; rules depend on both. Service-linked role is account-wide, so the us-east-1 test deploy also uses it | Pending user acceptance |
+| D3 | AWSServiceRoleForConfig not managed by finops-foundation; the recorder references it by ARN | First part 3 deploy (2026-11-20 19:23) failed: the delivery channel depended on the recorder, but CloudFormation counts a recorder as created only once it records, which needs a channel (deadlock, NotStabilized after ~30 min). Rollback kept the role (DeletionPolicy Retain), so creating it again would fail with "role name has been taken" | None on behaviour. Template fixed: no channel-to-recorder dependency; rules depend on both. Service-linked role is account-wide, so the us-east-1 test deploy also uses it. Retry deployed cleanly 2026-11-20 20:03 | 2026-11-20 |
 
 ## Open issues
 
