@@ -1,6 +1,6 @@
 # STATE.md — FinOps Framework FYP build
 
-Last updated: 2026-11-20 15:40 MYT (resumed session; quota approved, Cost Explorer live, emails decided)
+Last updated: 2026-11-20 20:10 MYT (foundation parts 1-2 deployed; part 3 first attempt rolled back, fix prepared)
 Build spec: FYP Development Plan 6.0_Final. Intent: Investigation Report (TP071180).
 All values below come from console screens and command output pasted during the session, not from memory.
 
@@ -12,8 +12,8 @@ All values below come from console screens and command output pasted during the 
 
 ## Exact next step
 
-**Step 1.11:** deploy foundation part 2 (audit bucket finops-audit-048792022733-ap-southeast-1 + CloudTrail finops-trail) with `sam deploy --config-env foundation`. Then check that log files land, and test the remediation-audit/ delete deny.
-After that: part 3 (Config recorder + rules).
+**Step 1.12 (retry):** redeploy foundation part 3 with the fixed template (recorder `default` using the existing AWSServiceRoleForConfig, delivery channel to config/ with no dependency on the recorder, rules ec2-volume-inuse-check, eip-attached, required-tags). Command: `sam deploy --config-env foundation`. Then check the recorder is recording and the rules return evaluations (test volume).
+Design document note: required-tags scope is EC2 instance, EBS volume and RDS instance, because REQUIRED_TAGS does not support AWS::EC2::EIP.
 From 2026-11-21 about 15:40 MYT: check Billing → Cost allocation tags for Project and CostCenter, activate them, then backfill (D2).
 
 ## Account
@@ -42,6 +42,7 @@ From 2026-11-21 about 15:40 MYT: check Billing → Cost allocation tags for Proj
 | Resulting IAM role | AWSReservedSSO_AdministratorAccess_46e0c01e6dfc98ad (created by Identity Center) |
 | IAM user/role access to Billing | Activated by root on 2026-11-09 |
 | Framework IAM roles | None yet. They will be created by finops-framework |
+| Service-linked roles | AWSServiceRoleForConfig (created 2026-11-20 by the failed part 3 deploy, kept by Retain, not managed by any stack; Deviation D3) |
 
 ## Billing and cost services
 
@@ -93,15 +94,16 @@ From 2026-11-21 about 15:40 MYT: check Billing → Cost allocation tags for Proj
 
 | Category | Status |
 | --- | --- |
-| CloudFormation stacks | finops-foundation (ap-southeast-1), CREATE_COMPLETE 2026-11-20 15:40 MYT, part 1. aws-sam-cli-managed-default (SAM artifact bucket stack) |
+| CloudFormation stacks | finops-foundation (ap-southeast-1): part 1 CREATE_COMPLETE 2026-11-20 15:40 MYT, part 2 UPDATE_COMPLETE 2026-11-20 16:05 MYT, part 3 attempt 2026-11-20 19:23 MYT failed (ConfigRecorder NotStabilized, see D3), stack now UPDATE_ROLLBACK_COMPLETE (= part 2 state, updatable). aws-sam-cli-managed-default (SAM artifact bucket stack) |
 | Lambda functions | None |
 | DynamoDB tables | None |
 | SNS topics | finops-alerts: arn:aws:sns:ap-southeast-1:048792022733:finops-alerts. Email subscription arn:aws:sns:ap-southeast-1:048792022733:finops-alerts:12683cab-5c29-4d85-8976-ebda2ba3e56e to chaimx94666@gmail.com, confirmed through the CLI on 2026-11-20 (PendingConfirmation false, ConfirmationWasAuthenticated true). finops-anomaly-raw: arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw (no encryption, costalerts.amazonaws.com may publish) |
 | Anomaly subscription | finops-anomaly-sub: arn:aws:ce::048792022733:anomalysubscription/199fb584-9689-450f-ba1b-3399cc7942bc. IMMEDIATE, at least $1 impact, monitor 9d0358a0-..., SNS subscriber CONFIRMED |
 | Budget | finops-dev-monthly: $10/month, IncludeCredit false, emails to AlertEmail at 50/80/100% actual and 100% forecast |
-| S3 buckets | aws-sam-cli-managed-default-samclisourcebucket-zwovxlnz89o7 (SAM artifacts only) |
+| S3 buckets | finops-audit-048792022733-ap-southeast-1 (arn:aws:s3:::finops-audit-048792022733-ap-southeast-1): Retain, Block Public Access all on, SSE-S3 AES256, versioning Enabled, BucketOwnerEnforced. Policy: CloudTrail write to cloudtrail/ (trail/finops-trail only), Config write to config/ (this account only), explicit deny on DeleteObject/DeleteObjectVersion under remediation-audit/* (ProtectAuditRecords=true). Deny tested 2026-11-20: chai-admin delete got AccessDenied "explicit deny in a resource-based policy". Test object kept on purpose: remediation-audit/_protection-test/protection-test.txt. Also aws-sam-cli-managed-default-samclisourcebucket-zwovxlnz89o7 (SAM artifacts only) |
+| CloudTrail | finops-trail: arn:aws:cloudtrail:ap-southeast-1:048792022733:trail/finops-trail. Multi-region, management events (All), global service events, log file validation on, prefix cloudtrail/. Pre-check showed no other trail. IsLogging true, first delivery 2026-11-20 16:12 MYT, no delivery error, files for ap-southeast-1 and us-east-1 |
 | Secrets | finops/approval-signing-key: arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix (64 alphanumeric characters, Retain) |
-| Stack exports | finops-foundation-AlertsTopicArn, finops-foundation-AnomalyRawTopicArn, finops-foundation-SigningKeySecretArn |
+| Stack exports | finops-foundation-AlertsTopicArn, finops-foundation-AnomalyRawTopicArn, finops-foundation-SigningKeySecretArn, finops-foundation-AuditBucketName, finops-foundation-AuditBucketArn |
 | Schedules | None |
 
 ## Parameter values
@@ -126,9 +128,10 @@ Nothing is deployed yet. These are the values decided so far for the first deplo
 | --- | --- |
 | Budget exists with alert recipients set | finops-dev-monthly created 2026-11-20. Recipient check at M1 |
 | Every SNS email subscription confirmed through the CLI, with ConfirmationWasAuthenticated=true | finops-alerts: passed 2026-11-20. finops-approvals (Phase 3): pending |
-| Anomaly monitor Active, and the subscription points at the right monitor | Subscription finops-anomaly-sub points at monitor 9d0358a0-... (checked 2026-11-20). Confirm Active status in the console at M1 || Config rules returning evaluations | Pending |
-| CloudTrail log files landing in the audit bucket | Pending |
-| Signing-key secret exists with a generated value | Pending |
+| Anomaly monitor Active, and the subscription points at the right monitor | Subscription finops-anomaly-sub points at monitor 9d0358a0-... (checked 2026-11-20). Confirm Active status in the console at M1 |
+| Config rules returning evaluations | Pending (part 3 retry) |
+| CloudTrail log files landing in the audit bucket | Passed 2026-11-20 (ap-southeast-1 and us-east-1 .json.gz files under cloudtrail/AWSLogs/048792022733/CloudTrail/) |
+| Signing-key secret exists with a generated value | Passed 2026-11-20 (created by GenerateSecretString; describe-secret confirms it exists) |
 | Least-privilege simulator matrix passes under LAB and PRODUCTION | Pending |
 | Design document committed (including the transition table and the conditional-write rule) | Pending |
 | ./deploy.sh succeeds from a clean checkout, and samconfig.toml holds no secrets | Pending |
@@ -140,6 +143,7 @@ Nothing is deployed yet. These are the values decided so far for the first deplo
 | --- | --- | --- | --- | --- |
 | D1 | AWS Organizations created (management account only) | IAM Identity Center permission sets need an organization instance. An account instance doesn't support AWS account access | None on stack design. Compute Optimizer opted in for "this account only" | 2026-11-09 |
 | D2 | Project and CostCenter cost allocation tags activated after the first foundation deploy, not on day 1 | AWS lists a tag key for activation only after it is applied to a resource (up to 24 hours), so a new untagged account has nothing to activate | Activate within about 24 hours of the first foundation deploy, then backfill to the start of the month. No tagged cost history lost | 2026-11-09 |
+| D3 | AWSServiceRoleForConfig not managed by finops-foundation; the recorder references it by ARN | First part 3 deploy (2026-11-20 19:23) failed: the delivery channel depended on the recorder, but CloudFormation counts a recorder as created only once it records, which needs a channel (deadlock, NotStabilized after ~30 min). Rollback kept the role (DeletionPolicy Retain), so creating it again would fail with "role name has been taken" | None on behaviour. Template fixed: no channel-to-recorder dependency; rules depend on both. Service-linked role is account-wide, so the us-east-1 test deploy also uses it | Pending user acceptance |
 
 ## Open issues
 

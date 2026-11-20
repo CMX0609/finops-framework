@@ -2,8 +2,8 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   finops-foundation: deployed once, never deleted. Holds the data and
   account-wide resources of the FinOps framework (Plan 6.0_Final).
-  Phase 1, parts 1-2: alert topics, anomaly subscription, budget, signing key,
-  audit bucket, CloudTrail trail.
+  Phase 1, parts 1-3: alert topics, anomaly subscription, budget, signing key,
+  audit bucket, CloudTrail trail, AWS Config recorder and rules.
 
 Parameters:
   AlertEmail:
@@ -13,7 +13,7 @@ Parameters:
     ConstraintDescription: Must be a valid email address.
   CreateAccountWide:
     Type: String
-    Description: true in the home region only. Controls the budget, anomaly monitor and subscription (and later the CloudTrail trail).
+    Description: true in the home region only. Controls the budget, anomaly monitor, anomaly subscription and CloudTrail trail.
     AllowedValues: ["true", "false"]
     Default: "true"
   CreateAnomalyMonitor:
@@ -28,6 +28,11 @@ Parameters:
   ProtectAuditRecords:
     Type: String
     Description: true denies every delete under remediation-audit/ in the audit bucket.
+    AllowedValues: ["true", "false"]
+    Default: "true"
+  CreateConfigRecorder:
+    Type: String
+    Description: true creates the default AWS Config recorder, delivery channel and the three managed rules in this region.
     AllowedValues: ["true", "false"]
     Default: "true"
 
@@ -46,6 +51,7 @@ Conditions:
     - !Condition IsAccountWide
     - !Equals [!Ref CreateAnomalyMonitor, "true"]
   ProtectAudit: !Equals [!Ref ProtectAuditRecords, "true"]
+  CreateConfig: !Equals [!Ref CreateConfigRecorder, "true"]
 
 Resources:
   # ---------- Alerts topic (every mode sends finding alerts) ----------
@@ -268,6 +274,92 @@ Resources:
       EventSelectors:
         - ReadWriteType: All
           IncludeManagementEvents: true
+
+  # ---------- AWS Config (4 resource types only, continuous) ----------
+  # Uses the account's existing service-linked role AWSServiceRoleForConfig
+  # (Deviation D3: created outside this stack, AWS-managed, account-wide).
+  ConfigRecorder:
+    Type: AWS::Config::ConfigurationRecorder
+    Condition: CreateConfig
+    Properties:
+      Name: default
+      RoleARN: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/aws-service-role/config.amazonaws.com/AWSServiceRoleForConfig"
+      RecordingGroup:
+        AllSupported: false
+        IncludeGlobalResourceTypes: false
+        RecordingStrategy:
+          UseOnly: INCLUSION_BY_RESOURCE_TYPES
+        ResourceTypes:
+          - AWS::EC2::Instance
+          - AWS::EC2::Volume
+          - AWS::EC2::EIP
+          - AWS::RDS::DBInstance
+      RecordingMode:
+        RecordingFrequency: CONTINUOUS
+
+  # No DependsOn on ConfigRecorder: CloudFormation treats the recorder as created
+  # only once it is recording, which needs this channel. A dependency deadlocks
+  # ("did not stabilize"). The channel handler retries until the recorder exists.
+  ConfigDeliveryChannel:
+    Type: AWS::Config::DeliveryChannel
+    Condition: CreateConfig
+    DependsOn: AuditBucketPolicy
+    Properties:
+      Name: default
+      S3BucketName: !Ref AuditBucket
+      S3KeyPrefix: config
+
+  VolumeInUseRule:
+    Type: AWS::Config::ConfigRule
+    Condition: CreateConfig
+    DependsOn:
+      - ConfigRecorder
+      - ConfigDeliveryChannel
+    Properties:
+      ConfigRuleName: ec2-volume-inuse-check
+      Description: Flags EBS volumes that are not attached to an instance.
+      Source:
+        Owner: AWS
+        SourceIdentifier: EC2_VOLUME_INUSE_CHECK
+      Scope:
+        ComplianceResourceTypes:
+          - AWS::EC2::Volume
+
+  EipAttachedRule:
+    Type: AWS::Config::ConfigRule
+    Condition: CreateConfig
+    DependsOn:
+      - ConfigRecorder
+      - ConfigDeliveryChannel
+    Properties:
+      ConfigRuleName: eip-attached
+      Description: Flags Elastic IPs that are not attached to an instance or in-use network interface.
+      Source:
+        Owner: AWS
+        SourceIdentifier: EIP_ATTACHED
+      Scope:
+        ComplianceResourceTypes:
+          - AWS::EC2::EIP
+
+  RequiredTagsRule:
+    Type: AWS::Config::ConfigRule
+    Condition: CreateConfig
+    DependsOn:
+      - ConfigRecorder
+      - ConfigDeliveryChannel
+    Properties:
+      ConfigRuleName: required-tags
+      Description: Flags recorded resources missing the CostCenter tag. REQUIRED_TAGS does not support AWS::EC2::EIP.
+      Source:
+        Owner: AWS
+        SourceIdentifier: REQUIRED_TAGS
+      InputParameters:
+        tag1Key: CostCenter
+      Scope:
+        ComplianceResourceTypes:
+          - AWS::EC2::Instance
+          - AWS::EC2::Volume
+          - AWS::RDS::DBInstance
 
 Outputs:
   AuditBucketName:
