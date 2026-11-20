@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   finops-foundation: deployed once, never deleted. Holds the data and
   account-wide resources of the FinOps framework (Plan 6.0_Final).
-  Phase 1, part 1: alert topics, anomaly subscription, budget, signing key.
+  Phase 1, parts 1-2: alert topics, anomaly subscription, budget, signing key,
+  audit bucket, CloudTrail trail.
 
 Parameters:
   AlertEmail:
@@ -24,6 +25,11 @@ Parameters:
     Type: String
     Description: ARN of the existing AWS-services monitor. Required when CreateAnomalyMonitor=false.
     Default: ""
+  ProtectAuditRecords:
+    Type: String
+    Description: true denies every delete under remediation-audit/ in the audit bucket.
+    AllowedValues: ["true", "false"]
+    Default: "true"
 
 Rules:
   ExistingMonitorRequired:
@@ -39,6 +45,7 @@ Conditions:
   CreateMonitor: !And
     - !Condition IsAccountWide
     - !Equals [!Ref CreateAnomalyMonitor, "true"]
+  ProtectAudit: !Equals [!Ref ProtectAuditRecords, "true"]
 
 Resources:
   # ---------- Alerts topic (every mode sends finding alerts) ----------
@@ -165,7 +172,118 @@ Resources:
         PasswordLength: 64
         ExcludePunctuation: true
 
+  # ---------- Audit bucket (CloudTrail, Config, remediation audit records) ----------
+  AuditBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "finops-audit-${AWS::AccountId}-${AWS::Region}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  AuditBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AuditBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: CloudTrailAclCheck
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:GetBucketAcl
+            Resource: !GetAtt AuditBucket.Arn
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/finops-trail"
+          - Sid: CloudTrailWrite
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub "${AuditBucket.Arn}/cloudtrail/AWSLogs/${AWS::AccountId}/*"
+            Condition:
+              StringEquals:
+                s3:x-amz-acl: bucket-owner-full-control
+                aws:SourceArn: !Sub "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/finops-trail"
+          - Sid: ConfigAclCheck
+            Effect: Allow
+            Principal:
+              Service: config.amazonaws.com
+            Action:
+              - s3:GetBucketAcl
+              - s3:ListBucket
+            Resource: !GetAtt AuditBucket.Arn
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+          - Sid: ConfigWrite
+            Effect: Allow
+            Principal:
+              Service: config.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub "${AuditBucket.Arn}/config/AWSLogs/${AWS::AccountId}/Config/*"
+            Condition:
+              StringEquals:
+                s3:x-amz-acl: bucket-owner-full-control
+                aws:SourceAccount: !Ref AWS::AccountId
+          - !If
+            - ProtectAudit
+            - Sid: DenyRemediationAuditDeletes
+              Effect: Deny
+              Principal: "*"
+              Action:
+                - s3:DeleteObject
+                - s3:DeleteObjectVersion
+              Resource: !Sub "${AuditBucket.Arn}/remediation-audit/*"
+            - !Ref AWS::NoValue
+
+  # ---------- CloudTrail (the only trail, so management events stay free) ----------
+  Trail:
+    Type: AWS::CloudTrail::Trail
+    Condition: IsAccountWide
+    DependsOn: AuditBucketPolicy
+    Properties:
+      TrailName: finops-trail
+      S3BucketName: !Ref AuditBucket
+      S3KeyPrefix: cloudtrail
+      IsLogging: true
+      IsMultiRegionTrail: true
+      IncludeGlobalServiceEvents: true
+      EnableLogFileValidation: true
+      EventSelectors:
+        - ReadWriteType: All
+          IncludeManagementEvents: true
+
 Outputs:
+  AuditBucketName:
+    Description: Audit bucket (cloudtrail/, config/, remediation-audit/)
+    Value: !Ref AuditBucket
+    Export:
+      Name: !Sub "${AWS::StackName}-AuditBucketName"
+  AuditBucketArn:
+    Description: Audit bucket ARN
+    Value: !GetAtt AuditBucket.Arn
+    Export:
+      Name: !Sub "${AWS::StackName}-AuditBucketArn"
+  TrailArn:
+    Condition: IsAccountWide
+    Description: ARN of finops-trail
+    Value: !GetAtt Trail.Arn
   AlertsTopicArn:
     Description: ARN of finops-alerts
     Value: !Ref AlertsTopic
