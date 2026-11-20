@@ -1,6 +1,6 @@
 # STATE.md — FinOps Framework FYP build
 
-Last updated: 2026-11-09 22:35 MYT (end of Phase 1 console and toolchain setup)
+Last updated: 2026-11-20 15:40 MYT (resumed session; quota approved, Cost Explorer live, emails decided)
 Build spec: FYP Development Plan 6.0_Final. Intent: Investigation Report (TP071180).
 All values below come from console screens and command output pasted during the session, not from memory.
 
@@ -12,17 +12,15 @@ All values below come from console screens and command output pasted during the 
 
 ## Exact next step
 
-**Step 1.9:** write `foundation.yaml` with the Phase 1 foundation resources:
-- `finops-alerts`
-- `finops-anomaly-raw`
-- the anomaly subscription on the existing monitor
+**Step 1.9:** deploy `foundation.yaml` part 1 (files written, not yet deployed):
+- `finops-alerts` + email subscription
+- `finops-anomaly-raw` + topic policy
+- `finops-anomaly-sub` on the existing monitor
 - budget `finops-dev-monthly`
-- audit bucket
-- CloudTrail `finops-trail`
-- the Config recorder and rules
-- the secret `finops/approval-signing-key`
+- secret `finops/approval-signing-key`
 
-Before writing it, confirm which address is `AlertEmail` and which is `ApproverEmail` (see Open issues).
+Command: `sam deploy --config-env foundation`, then confirm the email subscription through the CLI (Step 1.10).
+After that: part 2 (audit bucket + CloudTrail) and part 3 (Config recorder + rules).
 
 ## Account
 
@@ -55,12 +53,12 @@ Before writing it, confirm which address is `AlertEmail` and which is `ApproverE
 
 | Item | Status |
 | --- | --- |
-| Cost Explorer | Enabled 2026-11-09 about 21:27 MYT (first visit). Data due after about 24 hours |
+| Cost Explorer | Enabled 2026-11-09 about 21:27 MYT. Data viewable, showing $0.00 (checked 2026-11-20) |
 | Cost allocation tags (Project, CostCenter) | Not activated. Activate after the first foundation deploy, then backfill (Deviation D2) |
 | Anomaly monitor (existing, AWS-created) | Default-Services-Monitor, type DIMENSIONAL (AWS services), arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6. Checked from the CLI via us-east-1 |
 | Anomaly subscription (existing, AWS-created) | Default-Services-Subscription, email chaimx94666@gmail.com. Left unchanged |
 | Compute Optimizer | Opted in, this account only, status Active. Enhanced infrastructure metrics off. Organizations trusted access not enabled, so the org-level account table shows "Cannot get accounts" (expected) |
-| Lambda Concurrent executions (ap-southeast-1) | Applied value 10. Increase to 1000 requested 2026-11-09, status Pending |
+| Lambda Concurrent executions (ap-southeast-1) | Increase approved, case closed. Applied value 1000 (reported 2026-11-20) |
 | AWS Budget finops-dev-monthly | Not created yet (foundation) |
 
 ## Local toolchain (Windows 11)
@@ -120,7 +118,9 @@ Nothing is deployed yet. These are the values decided so far for the first deplo
 | CreateAccountWide | true (ap-southeast-1 only) | Plan, global conventions |
 | ProtectAuditRecords | true | Plan default |
 | Mode / SafetyProfile / AllowAutoDestructive | DRY_RUN / LAB / false | Plan defaults |
-| AlertEmail / ApproverEmail | Not decided: chaimx94666@gmail.com and diona4800@gmail.com | User |
+| AlertEmail | chaimx94666@gmail.com | User decision |
+| ApproverEmail | diona4800@gmail.com (parameter added in Phase 3 with the finops-approvals topic) | User decision |
+| Stack tags | Project=finops-framework, finops-managed=true, CostCenter=finops-framework (CostCenter value to be confirmed) | samconfig.toml |
 | Thresholds (STANDARD) | CpuThreshold 5%, Ec2ObservationHours 168, RdsObservationHours 168, RdsRecheckHours 24, EbsGraceDays 14, EipGraceDays 7, RdsEscalateAfterStops 3 | Plan. Not deployed |
 
 ## Milestone M1 exit check
@@ -147,7 +147,7 @@ Nothing is deployed yet. These are the values decided so far for the first deplo
 
 ## Open issues
 
-1. Lambda concurrency increase (10 to 1000) is Pending. Nothing depends on it.
-2. Cost Explorer data is not ready yet. Re-check after 2026-11-10 about 21:30 MYT.
-3. AlertEmail and ApproverEmail mapping is not decided yet. It's needed before the first foundation deploy.
-4. If a Gmail address returns ConfirmationWasAuthenticated=false after CLI confirmation, the plan says to switch to an address the mail provider doesn't scan.
+1. If a Gmail address returns ConfirmationWasAuthenticated=false after CLI confirmation, the plan says to switch to an address the mail provider doesn't scan.
+2. AWS console UI was refreshed around 2026-11-12 (new navigation bar; Amazon Q in the console renamed "AWS assistant" on 2026-11-05). No effect on the templates or CLI steps. Console paths in instructions may need adjusting from screenshots.
+
+Closed: Lambda quota approved (1000); Cost Explorer data ready; AlertEmail/ApproverEmail decided.
