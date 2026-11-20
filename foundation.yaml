@@ -1,0 +1,191 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  finops-foundation: deployed once, never deleted. Holds the data and
+  account-wide resources of the FinOps framework (Plan 6.0_Final).
+  Phase 1, part 1: alert topics, anomaly subscription, budget, signing key.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Receives finops-alerts (findings, digests, weekly summary) and budget alerts.
+    AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+    ConstraintDescription: Must be a valid email address.
+  CreateAccountWide:
+    Type: String
+    Description: true in the home region only. Controls the budget, anomaly monitor and subscription (and later the CloudTrail trail).
+    AllowedValues: ["true", "false"]
+    Default: "true"
+  CreateAnomalyMonitor:
+    Type: String
+    Description: false when an AWS-services monitor already exists in the account.
+    AllowedValues: ["true", "false"]
+    Default: "true"
+  ExistingMonitorArn:
+    Type: String
+    Description: ARN of the existing AWS-services monitor. Required when CreateAnomalyMonitor=false.
+    Default: ""
+
+Rules:
+  ExistingMonitorRequired:
+    RuleCondition: !And
+      - !Equals [!Ref CreateAccountWide, "true"]
+      - !Equals [!Ref CreateAnomalyMonitor, "false"]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref ExistingMonitorArn, ""]]
+        AssertDescription: ExistingMonitorArn must be set when CreateAnomalyMonitor=false.
+
+Conditions:
+  IsAccountWide: !Equals [!Ref CreateAccountWide, "true"]
+  CreateMonitor: !And
+    - !Condition IsAccountWide
+    - !Equals [!Ref CreateAnomalyMonitor, "true"]
+
+Resources:
+  # ---------- Alerts topic (every mode sends finding alerts) ----------
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: finops-alerts
+      DisplayName: FinOps Alerts
+
+  AlertsEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  # ---------- Raw anomaly topic (Cost Anomaly Detection publishes here) ----------
+  AnomalyRawTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: finops-anomaly-raw
+      # No KmsMasterKeyId: encryption off by design (Plan 6.0_Final). A customer
+      # managed KMS key granting costalerts.amazonaws.com would cost $1/month
+      # for alerts that hold no secrets.
+
+  AnomalyRawTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics:
+        - !Ref AnomalyRawTopic
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCostAnomalyDetectionPublish
+            Effect: Allow
+            Principal:
+              Service: costalerts.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref AnomalyRawTopic
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
+  # ---------- Cost Anomaly Detection ----------
+  ServicesMonitor:
+    Type: AWS::CE::AnomalyMonitor
+    Condition: CreateMonitor
+    Properties:
+      MonitorName: finops-services-monitor
+      MonitorType: DIMENSIONAL
+      MonitorDimension: SERVICE
+
+  AnomalySubscription:
+    Type: AWS::CE::AnomalySubscription
+    Condition: IsAccountWide
+    DependsOn: AnomalyRawTopicPolicy
+    Properties:
+      SubscriptionName: finops-anomaly-sub
+      Frequency: IMMEDIATE
+      MonitorArnList:
+        - !If [CreateMonitor, !GetAtt ServicesMonitor.MonitorArn, !Ref ExistingMonitorArn]
+      Subscribers:
+        - Type: SNS
+          Address: !Ref AnomalyRawTopic
+      ThresholdExpression: '{"Dimensions":{"Key":"ANOMALY_TOTAL_IMPACT_ABSOLUTE","MatchOptions":["GREATER_THAN_OR_EQUAL"],"Values":["1"]}}'
+
+  # ---------- Budget (replaces the Free plan's protection) ----------
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: IsAccountWide
+    Properties:
+      Budget:
+        BudgetName: finops-dev-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: 10
+          Unit: USD
+        CostTypes:
+          IncludeCredit: false
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
+  # ---------- Approval signing key ----------
+  ApprovalSigningKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: finops/approval-signing-key
+      Description: HMAC key for approval links. Never edit after creation, so outstanding links stay valid.
+      GenerateSecretString:
+        PasswordLength: 64
+        ExcludePunctuation: true
+
+Outputs:
+  AlertsTopicArn:
+    Description: ARN of finops-alerts
+    Value: !Ref AlertsTopic
+    Export:
+      Name: !Sub "${AWS::StackName}-AlertsTopicArn"
+  AnomalyRawTopicArn:
+    Description: ARN of finops-anomaly-raw
+    Value: !Ref AnomalyRawTopic
+    Export:
+      Name: !Sub "${AWS::StackName}-AnomalyRawTopicArn"
+  SigningKeySecretArn:
+    Description: ARN of finops/approval-signing-key
+    Value: !Ref ApprovalSigningKey
+    Export:
+      Name: !Sub "${AWS::StackName}-SigningKeySecretArn"
+  AnomalySubscriptionArn:
+    Condition: IsAccountWide
+    Description: ARN of finops-anomaly-sub
+    Value: !GetAtt AnomalySubscription.SubscriptionArn
+  AnomalyMonitorArn:
+    Condition: IsAccountWide
+    Description: Monitor the subscription points at
+    Value: !If [CreateMonitor, !GetAtt ServicesMonitor.MonitorArn, !Ref ExistingMonitorArn]

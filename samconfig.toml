@@ -1,0 +1,17 @@
+version = 0.1
+
+# ---------------------------------------------------------------
+# finops-foundation (deployed once, never deleted)
+# sam deploy --config-env foundation
+# No secret values in this file (Plan 6.0_Final, global conventions).
+# ---------------------------------------------------------------
+[foundation.deploy.parameters]
+stack_name = "finops-foundation"
+template_file = "foundation.yaml"
+region = "ap-southeast-1"
+resolve_s3 = true
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+fail_on_empty_changeset = false
+parameter_overrides = "AlertEmail=\"chaimx94666@gmail.com\" CreateAccountWide=\"true\" CreateAnomalyMonitor=\"false\" ExistingMonitorArn=\"arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6\""
+tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""
