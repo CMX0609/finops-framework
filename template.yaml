@@ -17,7 +17,7 @@ Description: >-
 # from ${FoundationStackName}-StateTableArn. Step 2.3: the finops-scanner-ec2
 # log group ARN now comes from !GetAtt ScannerEc2LogGroup.Arn. Step 2.4: the
 # same for finops-scanner-ebs. Step 2.5: finops-scanner-eip. Step 2.6:
-# finops-scanner-rds.
+# finops-scanner-rds. Step 2.7: finops-scanner-tags.
 
 Parameters:
   FoundationStackName:
@@ -441,7 +441,29 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-scanner-tags:*"
+                Resource: !GetAtt ScannerTagsLogGroup.Arn
+
+  ScannerTagsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/finops-scanner-tags
+      RetentionInDays: 30
+
+  ScannerTagsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: finops-scanner-tags
+      Description: Finds EC2 instances, EBS volumes, Elastic IPs and RDS instances missing CostCenter (untagged, R8). Read-only.
+      CodeUri: src/scanner_tags/
+      Role: !GetAtt ScannerTagsRole.Arn
+      MemorySize: 256
+      Timeout: 120
+      LoggingConfig:
+        LogGroup: !Ref ScannerTagsLogGroup
+        LogFormat: Text
+      Environment:
+        Variables:
+          REQUIRED_TAG_KEY: CostCenter
 
   # =====================================================================
   # Remediator role (Phase 3). The only role with write actions on
@@ -780,6 +802,8 @@ Outputs:
     Value: !Ref ScannerEipFunction
   ScannerRdsFunctionName:
     Value: !Ref ScannerRdsFunction
+  ScannerTagsFunctionName:
+    Value: !Ref ScannerTagsFunction
   ScannerEc2RoleName:
     Value: !Ref ScannerEc2Role
   ScannerEc2RoleArn:

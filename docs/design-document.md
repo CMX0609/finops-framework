@@ -470,3 +470,17 @@ Code in src/scanner_rds/app.py. Same function settings as the other scanners. En
 RdsEscalateAfterStops is not read by the scanner. The remediator compares stop_cycles with it (Phase 3).
 
 Unit tests: tests/test_scanner_rds.py, 28 cases. They cover idle detected and busy not (connections or CPU), stopped and deleted resolving, transitional statuses, an instance younger than the window, missing or sparse metrics, the 168 h STANDARD window, the full restart path (restarted_at set once, waiting inside the re-check window, then DETECTED with stop_cycles 1), a restarted busy instance resolving, a framework-stopped instance that is still stopped staying REMEDIATED, the 24 h re-check window in STANDARD, a failed region, and an excluded database.
+
+### 13.5 finops-scanner-tags (Step 2.7)
+
+Code in src/scanner_tags/app.py. Same function settings as the other scanners. Environment: REQUIRED_TAG_KEY=CostCenter.
+
+| Rule | Behaviour |
+| --- | --- |
+| Listing | Each service's own Describe call (DescribeInstances, DescribeVolumes, DescribeAddresses, DescribeDBInstances), so resources that never had any tag are found (R8). All four must succeed for the region to count as clean, so a partial listing never resolves anything |
+| MATCH | CostCenter absent, or present with a blank value (choice). The key is case-sensitive, as in the Config REQUIRED_TAGS rule. Root volumes are ordinary volumes here, so S1r is scored on its own |
+| CLEAR | CostCenter present with any non-blank value (including unassigned, the value the remediator applies) |
+| Skipped | Terminated or shutting-down instances and deleting databases. reconcile_missing resolves their DETECTED records |
+| Cost (choice) | est_daily_cost_usd = 0, because tagging removes no spend and so adds nothing to the R13 recovery rate. The resource's own daily cost is stored as untagged_daily_cost_usd (spend with no owner) for the digest and the reporter. RDS cost is instance plus storage |
+
+Unit tests: tests/test_scanner_tags.py, 13 cases. They cover the tag rules (absent, blank, wrong case, present), the S5 shape across all four types plus the S1r root volume, tagging then RESOLVED, a terminated instance RESOLVED, an excluded resource, a failed region, and S1 recorded by both the EC2 and tag scanners as two records (D7 end to end).
