@@ -1,20 +1,21 @@
 # STATE.md — FinOps Framework FYP build
 
-Last updated: 2026-11-22 16:31 MYT (Step 1.14 complete: finops-framework deployed with 9 IAM roles under SafetyProfile=LAB)
+Last updated: 2026-11-22 17:09 MYT (Step 1.15 complete: least-privilege simulator matrix 280/280 under LAB and PRODUCTION; framework back on LAB, EnableSlack=false)
 Build spec: FYP Development Plan 6.0_Final. Intent: Investigation Report (TP071180).
 All values below come from console screens and command output pasted during the session, not from memory.
 
 ## Where we are
 
 - **Phase:** 1 — Environment, governance and IAM
-- **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv, cost allocation tags (Step 1.13, 2026-11-22)
+- **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv, cost allocation tags (Step 1.13, 2026-11-22), framework IAM roles (Step 1.14), least-privilege simulator test (Step 1.15)
 - **Foundation:** Phase 1 resources deployed (parts 1-3, 2026-11-20)
 - **Framework:** Phase 1 IAM roles deployed (Step 1.14, 2026-11-22, SafetyProfile=LAB, EnableSlack=false)
-- **Not started:** least-privilege simulator test, design document, deploy.sh, Pricing Calculator estimate
+- **Not started:** design document, deploy.sh, Pricing Calculator estimate
 
 ## Exact next step
 
-**Step 1.15:** least-privilege test. Run every role through `aws iam simulate-principal-policy` with must-allow and must-deny lists, passing tag cases with `--context-entries`. Run under SafetyProfile=LAB (deployed now), then redeploy with PRODUCTION and run again. Include one deploy with EnableSlack=true so the Slack notifier role is tested too. Both results tables go into the final report (Objective 1).
+**Step 1.16:** design document in docs/ (thresholds, observation windows, per-type grace periods, DynamoDB key schema, conditional-write rule, scanner results, full status transition table, IAM matrix, static price table with its date, SAM CLI version 1.171.0). Then deploy.sh, then the Pricing Calculator estimate, then the M1 exit check.
+To re-run the matrix later: `sam deploy --config-env framework --parameter-overrides FoundationStackName=finops-foundation SafetyProfile=<LAB|PRODUCTION> EnableSlack=true`, then `python scripts/iam_matrix.py --expect-profile <LAB|PRODUCTION>`, then `sam deploy --config-env framework` to restore the samconfig values.
 Design document note: required-tags scope is EC2 instance, EBS volume and RDS instance, because REQUIRED_TAGS does not support AWS::EC2::EIP.
 
 ## Account
@@ -42,7 +43,7 @@ Design document note: required-tags scope is EC2 instance, EBS volume and RDS in
 | Permission set | AdministratorAccess (predefined), session duration 4 hours, assigned to 048792022733 |
 | Resulting IAM role | AWSReservedSSO_AdministratorAccess_46e0c01e6dfc98ad (created by Identity Center) |
 | IAM user/role access to Billing | Activated by root on 2026-11-09 |
-| Framework IAM roles | 9 roles created by finops-framework 2026-11-22, each trusting lambda.amazonaws.com only (checked on ScannerEc2Role with get-role). Stack tags Project, finops-managed, CostCenter propagated (list-role-tags). Names: finops-framework-ScannerEc2Role-qGF3aZnoGUzu, finops-framework-ScannerEbsRole-xctIdqYUKDb2, finops-framework-ScannerEipRole-3Z5VQwdUDGHI, finops-framework-ScannerRdsRole-bqrysVuid5x7, finops-framework-ScannerTagsRole-mggWyJwq2QWp, finops-framework-RemediatorRole-cV3DXt3qPZh3, finops-framework-ApprovalHandlerRole-OJ7rUd9mbbTc, finops-framework-AnomalyProcessorRole-eIvbbhrx2TD9, finops-framework-ReporterRole-JMiq1jtGTiam. ARNs are arn:aws:iam::048792022733:role/<name>. SlackNotifierRole not created (EnableSlack=false) |
+| Framework IAM roles | 9 roles created by finops-framework 2026-11-22, each trusting lambda.amazonaws.com only (checked on ScannerEc2Role with get-role). Stack tags Project, finops-managed, CostCenter propagated (list-role-tags). Names: finops-framework-ScannerEc2Role-qGF3aZnoGUzu, finops-framework-ScannerEbsRole-xctIdqYUKDb2, finops-framework-ScannerEipRole-3Z5VQwdUDGHI, finops-framework-ScannerRdsRole-bqrysVuid5x7, finops-framework-ScannerTagsRole-mggWyJwq2QWp, finops-framework-RemediatorRole-cV3DXt3qPZh3, finops-framework-ApprovalHandlerRole-OJ7rUd9mbbTc, finops-framework-AnomalyProcessorRole-eIvbbhrx2TD9, finops-framework-ReporterRole-JMiq1jtGTiam. ARNs are arn:aws:iam::048792022733:role/<name>. SlackNotifierRole not present (EnableSlack=false): it existed only for the Step 1.15 test as finops-framework-SlackNotifierRole-kMvgvZjA4owX, created 16:43 MYT and deleted by the 17:03 MYT redeploy |
 | Service-linked roles | AWSServiceRoleForConfig (created 2026-11-20 by the failed part 3 deploy, kept by Retain, not managed by any stack; Deviation D3) |
 
 ## Billing and cost services
@@ -86,16 +87,16 @@ Design document note: required-tags scope is EC2 instance, EBS volume and RDS in
 | Item | Value |
 | --- | --- |
 | Path | C:\Users\Maxcm\finops-framework |
-| Branch / last commit | main / ebd836f "Foundation part 3: AWS Config recorder, delivery channel and managed rules (D3)" |
-| Folders | src/, layers/common/, tests/, scenarios/, docs/ (empty, so not yet tracked) |
-| Tracked files | .gitignore, .gitattributes, requirements-dev.txt, STATE.md, foundation.yaml, samconfig.toml. New and not yet confirmed committed: template.yaml; samconfig.toml changed (added [framework.deploy.parameters]) |
+| Branch / last commit | main / ae7c2a6 "Step 1.14: finops-framework IAM roles (9 roles, SafetyProfile=LAB), D4 recorded". Before it: d78cdeb (Step 1.13), ebd836f (Foundation part 3, D3) |
+| Folders | src/, layers/common/, tests/, scenarios/, docs/evidence/ (Step 1.15 results), scripts/ (iam_matrix.py; not in the plan's repo list, holds live-AWS scripts so tests/ stays pytest+moto only) |
+| Tracked files | .gitignore, .gitattributes, requirements-dev.txt, STATE.md, foundation.yaml, samconfig.toml, template.yaml (ae7c2a6). Not yet confirmed committed: scripts/iam_matrix.py, docs/evidence/iam-matrix-LAB-20261122-1648.md/.csv, docs/evidence/iam-matrix-PRODUCTION-20261122-1658.md/.csv |
 | Remote | None (optional private GitHub repo not decided) |
 
 ## Deployed resources
 
 | Category | Status |
 | --- | --- |
-| CloudFormation stacks | finops-foundation (ap-southeast-1): part 1 CREATE_COMPLETE 2026-11-20 15:40 MYT, part 2 UPDATE_COMPLETE 2026-11-20 16:05 MYT, part 3 first attempt 2026-11-20 19:23 MYT rolled back (ConfigRecorder NotStabilized, see D3), part 3 retry UPDATE_COMPLETE 2026-11-20 20:03 MYT. finops-framework (ap-southeast-1): CREATE_COMPLETE 2026-11-22 (Step 1.14), 9 AWS::IAM::Role resources, 19 outputs (SafetyProfileDeployed=LAB plus Name and Arn per role), no exports. aws-sam-cli-managed-default (SAM artifact bucket stack) |
+| CloudFormation stacks | finops-foundation (ap-southeast-1): part 1 CREATE_COMPLETE 2026-11-20 15:40 MYT, part 2 UPDATE_COMPLETE 2026-11-20 16:05 MYT, part 3 first attempt 2026-11-20 19:23 MYT rolled back (ConfigRecorder NotStabilized, see D3), part 3 retry UPDATE_COMPLETE 2026-11-20 20:03 MYT. finops-framework (ap-southeast-1): CREATE_COMPLETE 2026-11-22 (Step 1.14). Step 1.15 updates: 16:43 MYT LAB + EnableSlack=true (added SlackNotifierRole), 16:52 MYT PRODUCTION + EnableSlack=true (RemediatorRole modified, no replacement), 17:03 MYT samconfig values LAB + EnableSlack=false (RemediatorRole modified, SlackNotifierRole deleted), all UPDATE_COMPLETE. Current: 9 AWS::IAM::Role resources, 19 outputs (SafetyProfileDeployed=LAB plus Name and Arn per role), no exports. DestructiveBySafetyProfile statement present with StringEquals aws:ResourceTag/finops-test=true (get-role-policy, 17:09 MYT). aws-sam-cli-managed-default (SAM artifact bucket stack) |
 | Lambda functions | None |
 | DynamoDB tables | None |
 | SNS topics | finops-alerts: arn:aws:sns:ap-southeast-1:048792022733:finops-alerts. Email subscription arn:aws:sns:ap-southeast-1:048792022733:finops-alerts:12683cab-5c29-4d85-8976-ebda2ba3e56e to chaimx94666@gmail.com, confirmed through the CLI on 2026-11-20 (PendingConfirmation false, ConfirmationWasAuthenticated true). finops-anomaly-raw: arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw (no encryption, costalerts.amazonaws.com may publish) |
@@ -123,8 +124,8 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 | ApproverEmail | diona4800@gmail.com (parameter added in Phase 3 with the finops-approvals topic) | User decision |
 | Stack tags | Project=finops-framework, finops-managed=true, CostCenter=finops-framework (confirmed 2026-11-20) | samconfig.toml |
 | FoundationStackName | finops-foundation (deployed) | samconfig.toml [framework] |
-| SafetyProfile (deployed) | LAB | samconfig.toml [framework]. PRODUCTION redeploy needed for Step 1.15 |
-| EnableSlack (framework, deployed) | false | samconfig.toml [framework]. Set true once for the Step 1.15 Slack role test |
+| SafetyProfile (deployed) | LAB | samconfig.toml [framework]. PRODUCTION deployed only for the Step 1.15 run (16:52-17:03 MYT) |
+| EnableSlack (framework, deployed) | false | samconfig.toml [framework]. true only for the Step 1.15 runs (16:43-17:03 MYT) |
 | Thresholds (STANDARD) | CpuThreshold 5%, Ec2ObservationHours 168, RdsObservationHours 168, RdsRecheckHours 24, EbsGraceDays 14, EipGraceDays 7, RdsEscalateAfterStops 3 | Plan. Not deployed |
 
 ## Milestone M1 exit check
@@ -137,7 +138,7 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 | Config rules returning evaluations | **Passed 2026-11-20.** Rules ACTIVE. Recording proven: test volume vol-04fab5337b863f766 created 20:05:58, ResourceDiscovered 20:06:55, deleted by chai-admin 20:19:44 (CloudTrail), ResourceDeleted 20:21:19. Deleted before rule results were read. Retest passed 2026-11-20: vol-0a5be94368a974014 (gp3 1 GiB, no CostCenter tag) reported NON_COMPLIANT by ec2-volume-inuse-check and required-tags at 21:02:40; volume deleted afterwards (describe-volumes returns InvalidVolume.NotFound) |
 | CloudTrail log files landing in the audit bucket | Passed 2026-11-20 (ap-southeast-1 and us-east-1 .json.gz files under cloudtrail/AWSLogs/048792022733/CloudTrail/) |
 | Signing-key secret exists with a generated value | Passed 2026-11-20 (created by GenerateSecretString; describe-secret confirms it exists) |
-| Least-privilege simulator matrix passes under LAB and PRODUCTION | Pending |
+| Least-privilege simulator matrix passes under LAB and PRODUCTION | **Passed 2026-11-22.** scripts/iam_matrix.py (SimulatePrincipalPolicy, 280 cases over all 10 roles incl. SlackNotifier). LAB 16:48 MYT: 280 passed, 0 failed, 0 skipped (105 allowed, 167 implicitDeny, 8 explicitDeny). PRODUCTION 16:58 MYT: 280 passed, 0 failed, 0 skipped. Only rows 164-167 differ (remediator DeleteVolume ap-southeast-1 and us-east-1, ReleaseAddress, DeleteDBInstance on finops-test=true: allowed under LAB, implicitDeny under PRODUCTION). finops-exclude=true writes explicitDeny under both. get-role-policy under PRODUCTION showed no DestructiveBySafetyProfile Sid, DenyWritesOnExcluded present. Evidence: docs/evidence/iam-matrix-LAB-20261122-1648.md/.csv and iam-matrix-PRODUCTION-20261122-1658.md/.csv. Report note: "missing context" on deny rows means the tag was not supplied, i.e. the untagged case being tested |
 | Design document committed (including the transition table and the conditional-write rule) | Pending |
 | ./deploy.sh succeeds from a clean checkout, and samconfig.toml holds no secrets | Pending |
 | Pricing Calculator estimate recorded against the cost table | Pending |
