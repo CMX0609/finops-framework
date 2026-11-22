@@ -453,3 +453,20 @@ Code in src/scanner_eip/app.py. Same function settings as the other scanners, wi
 External DNS providers outside the account can't be checked from Route 53 (the plan's stated gap). That is why release stays behind approval by default.
 
 Unit tests: tests/test_scanner_eip.py, 13 cases. They cover unassociated detected and associated not, associating then RESOLVED, a released address RESOLVED, an A record in a private hosted zone setting dns_referenced (S3n, M2), a Route 53 failure giving UNKNOWN with no records written, a us-east-1 address, a failed region, an excluded address, and the account ID taken from the context.
+
+### 13.4 finops-scanner-rds (Step 2.6)
+
+Code in src/scanner_rds/app.py. Same function settings as the other scanners. Environment: CPU_THRESHOLD, RDS_OBSERVATION_HOURS, RDS_RECHECK_HOURS (TEST forces both to 1).
+
+| Rule | Behaviour |
+| --- | --- |
+| Status first | stopped, stopping, deleting: CLEAR, inactive, with no metric read. A deleted instance is no longer listed, so reconcile_missing resolves its DETECTED record. Any other status apart from available (starting, modifying, backing-up, creating ...): UNKNOWN |
+| MATCH | available, maximum DatabaseConnections exactly 0 and average CPUUtilization strictly under CpuThreshold over the window. Both metrics come from one GetMetricData call (Maximum and Average, 300 s or 3600 s periods as for EC2) |
+| Window | RdsObservationHours normally. The instance must have existed for the whole window (InstanceCreateTime), otherwise UNKNOWN |
+| Missing data | No datapoints, or fewer than half the expected CPU periods: UNKNOWN (same rule as EC2) |
+| Restart rule | The REMEDIATED rds-idle records are read once from status-index in the main thread before the region loop. When one of those instances is available again, the first run sets restarted_at (conditional write, once only) and returns UNKNOWN. Runs inside RdsRecheckHours of restarted_at return UNKNOWN. After that the instance is judged over the last RdsRecheckHours only. Idle: REMEDIATED to DETECTED with stop_cycles + 1, and restarted_at and alerted_at cleared. Busy: RESOLVED. A REMEDIATED instance that is still stopped stays REMEDIATED |
+| Attributes | instance_class, engine, allocated_storage_gib, storage_type (used later for the escalation saving), cpu_average, max_connections, judged_over_hours. est_daily_cost_usd covers instance hours only. Storage keeps billing while stopped |
+
+RdsEscalateAfterStops is not read by the scanner. The remediator compares stop_cycles with it (Phase 3).
+
+Unit tests: tests/test_scanner_rds.py, 28 cases. They cover idle detected and busy not (connections or CPU), stopped and deleted resolving, transitional statuses, an instance younger than the window, missing or sparse metrics, the 168 h STANDARD window, the full restart path (restarted_at set once, waiting inside the re-check window, then DETECTED with stop_cycles 1), a restarted busy instance resolving, a framework-stopped instance that is still stopped staying REMEDIATED, the 24 h re-check window in STANDARD, a failed region, and an excluded database.
