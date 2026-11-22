@@ -1,0 +1,333 @@
+# FinOps Framework: Design Document
+
+Project: Event-driven serverless FinOps framework on AWS (FYP, TP071180 Chai Ming Xuan)
+Build specification: FYP Development Plan 6.0_Final. Intent: Investigation Report (IR).
+Status: Phase 1 (M1 design). First written 2026-11-22. Account 048792022733, home region ap-southeast-1.
+
+This document holds every number and rule the code is built against, so they can be checked here instead of being read out of the source. Section 3.1.3 of the IR asks for exactly that: thresholds written down with their observation windows where a supervisor can see them. When a later phase changes a value, the change goes here first.
+
+---
+
+## 1. Toolchain and versions
+
+| Tool | Version | Used for |
+| --- | --- | --- |
+| AWS SAM CLI | 1.171.0 | Build and deploy of both stacks |
+| AWS CLI | 2.39.5 | Verification commands, SSO login |
+| Python | 3.12.10 (venv) | Lambda runtime match (python3.12, arm64), scripts, tests |
+| boto3 | 1.43.126 | Scripts and, from Phase 2, function code |
+| pytest | 9.2.0 | Unit tests |
+| moto | 5.2.5 | AWS mocking in unit tests (no live calls from tests/) |
+| Git | 2.50.1.windows.1 | Repository |
+| Git Bash | GNU bash 5.2.37 | Runs deploy.sh |
+
+---
+
+## 2. Stacks, parameters and conventions
+
+Two stacks, split by lifetime. finops-foundation holds data and account-wide resources and is never deleted. finops-framework holds everything that runs and can be deleted and redeployed (M4) without losing history, because nothing it owns is a record of anything.
+
+| Stack | Holds | Deletion |
+| --- | --- | --- |
+| finops-foundation | Audit and reports buckets, CloudFront, SNS topics and subscriptions, state table, secrets, CloudTrail, Config, anomaly subscription, budget | Never. Data resources carry DeletionPolicy Retain |
+| finops-framework | IAM roles, layer, Lambdas, schedules, approvals table, function URL, alarms | Safe. Reads foundation outputs through Fn::ImportValue (see Deviation D4) |
+
+### 2.1 Framework parameters
+
+| Parameter | Values | Default | Effect |
+| --- | --- | --- | --- |
+| Mode | DRY_RUN, APPROVAL, ACTIVE | DRY_RUN (R1) | What the remediator does with a due finding. Every mode sends finding alerts |
+| AllowAutoDestructive | true, false | false | Only true lets ACTIVE delete EBS volumes and release EIPs without approval. RDS deletion always needs approval |
+| SafetyProfile | LAB, PRODUCTION, FULL | LAB | LAB: delete and release only on finops-test=true. PRODUCTION (R6): no delete or release permission in the remediator role at all. FULL: any resource not excluded |
+| Profile | STANDARD, TEST | STANDARD | TEST uses hour-scale windows so a test finishes in one session |
+| EnableSlack | true, false | false | Creates the Slack notifier role and Lambda (W11) |
+| ScanRegions | region list | all enabled regions | Regions the scanners loop over |
+| FoundationStackName | stack name | finops-foundation | Prefix of the imported exports |
+| Thresholds | see Section 3 | STANDARD values | Per-type windows and grace periods (R5) |
+
+Deployed in Phase 1: FoundationStackName, SafetyProfile and EnableSlack only. The rest arrive with the functions that read them.
+
+### 2.2 Tags and naming
+
+| Tag or rule | Meaning |
+| --- | --- |
+| Project=finops-framework, finops-managed=true, CostCenter=finops-framework | Stack tags on both stacks, propagated to every taggable resource. Project and CostCenter are active cost allocation tags (backfilled from 2026-11-01) |
+| finops-exclude=true | Exempts a resource. Scanners record it as EXCLUDED. The remediator role has an explicit deny on every write action against it |
+| finops-test=true | Marks scenario resources and every snapshot the remediator makes from them. Under LAB, the only resources delete and release can touch |
+| CostCenter | Required cost tag and the tag-enforcement target (R8). Default value applied by the remediator: unassigned. Scenario resources carry CostCenter=finops-scenarios unless they are S5 targets |
+| Names | finops-component, with account and region in anything region-scoped (finops-audit-048792022733-ap-southeast-1). IAM role names left to CloudFormation, since IAM is global |
+
+The AWS Config rule required-tags checks CostCenter on EC2 instances, EBS volumes and RDS instances only. REQUIRED_TAGS has no support for AWS::EC2::EIP, so Elastic IPs are covered by finops-scanner-tags alone.
+
+---
+
+## 3. Thresholds, observation windows and grace periods (R5)
+
+| Parameter | STANDARD | TEST | Applies to | Why this value |
+| --- | --- | --- | --- | --- |
+| CpuThreshold | 5% | 5% | EC2 and RDS idle | An instance averaging under 5% CPU across a full week is doing close to nothing in a development account. The IR notes that the same figure can be legitimate in production (a quiet scheduler), which is why the threshold is a parameter and not a constant |
+| Ec2ObservationHours | 168 | 1 | EC2 idle | One full week, so a weekly batch job is seen at least once before an instance is called idle |
+| RdsObservationHours | 168 | 1 | RDS idle | Same reasoning as EC2. Idle also needs maximum DatabaseConnections of 0 over the window |
+| RdsRecheckHours | 24 | 1 | RDS after a restart | AWS restarts a stopped RDS instance after 7 days. A full 168-hour window after every restart would leave it running and billing for another week, so a restarted instance the framework stopped is judged over 24 hours only |
+| EbsGraceDays | 14 | hour-scale | Unattached EBS volume | Survey question B1.2 split with no majority (three for 14 days, three for 7, two for 30+). 14 days is the longest value with more than one vote and sits inside the 30-day figure in IR Table 2 |
+| EipGraceDays | 7 | hour-scale | Unassociated Elastic IP | Releasing loses no data and a new address costs nothing to get, and 7 of 10 engineers in B1.1 would allow release without approval. A shorter grace than EBS matches that |
+| RdsEscalateAfterStops | 3 | 3 (S4e runs with 1) | RDS idle across restarts | Three stop cycles is about three weeks of an instance coming back idle. After that, snapshot-and-delete is offered through approval instead of another stop |
+
+TEST sets every hour value to 1 (plan, global conventions). How TEST shortens EbsGraceDays and EipGraceDays is fixed when the remediator is built in Phase 3, and recorded here then.
+
+Approval links expire 72 hours after they are sent. A claim (IN_PROGRESS) older than 15 minutes is treated as a lost lease and returned to DETECTED by the sweep.
+
+---
+
+## 4. Detection rules and scanner results
+
+### 4.1 Scanner results
+
+For each resource it checks, a scanner returns one of three results. Only a clean result can clear a finding, so a failed API call never resolves anything.
+
+| Result | When | Effect on a DETECTED record |
+| --- | --- | --- |
+| MATCH | The waste condition holds | last_seen and consecutive_hits updated |
+| CLEAR | The condition is gone, in a region whose scan finished without error. Includes an instance that is stopped or terminated, or a resource that no longer exists | Becomes RESOLVED, consecutive_hits reset to 0 |
+| UNKNOWN | The region's API call failed or timed out, or a running instance has missing metric data | No change. Logged as a scan warning |
+
+Clear-down only ever touches DETECTED records. Once the framework stops an instance the record is REMEDIATED, so the stopped state can't resolve it. An instance someone else stopped does resolve, because its compute charge has really ended.
+
+### 4.2 Per-scanner rules
+
+All five scanners loop over every enabled region (or ScanRegions), use 256 MB memory and a 120-second timeout, and never act on what they find.
+
+| Function | Waste type | MATCH | CLEAR | Extra recorded |
+| --- | --- | --- | --- | --- |
+| finops-scanner-ec2 | ec2-idle | Running, average CPUUtilization under CpuThreshold over Ec2ObservationHours | Stopped, terminated or missing | storage_class from RootDeviceType and DescribeInstanceTypes (ebs, local-nvme, instance-store). Missing metrics on a running instance gives UNKNOWN |
+| finops-scanner-ebs | ebs-unattached | Status available, every region | Attached or deleted | In the home region, the ec2-volume-inuse-check Config result is stored as evidence |
+| finops-scanner-eip | eip-unassociated | No AssociationId, every region | Associated or released | dns_referenced=true when any Route 53 A record in the account points at the address |
+| finops-scanner-rds | rds-idle | Available, maximum DatabaseConnections 0 and CPU under CpuThreshold over RdsObservationHours | Stopped or deleted (DETECTED records only) | restarted_at when an instance the framework stopped is available again, then judged over RdsRecheckHours. Still idle moves REMEDIATED back to DETECTED with stop_cycles + 1 |
+| finops-scanner-tags | untagged | EC2 instance, EBS volume, Elastic IP or RDS instance with no CostCenter tag (R8) | Tag present | Uses each service's own Describe call, so resources that never had a tag are found too |
+
+---
+
+## 5. DynamoDB key schema
+
+### 5.1 finops-resource-state (foundation, Retain, Phase 2)
+
+On-demand capacity. Kept in the foundation so M4's framework redeploy keeps the history.
+
+| Element | Name | Type | Notes |
+| --- | --- | --- | --- |
+| Partition key | resource_arn | S | As the plan specifies. See the open design point below the attribute table |
+| GSI status-index | partition key status, sort key last_seen | S, S | Used by the remediator sweep and claim steps, and by the reporter |
+
+| Attribute | Type | Set by | Meaning |
+| --- | --- | --- | --- |
+| resource_type | S | Scanner | ec2-instance, ebs-volume, eip, rds-instance |
+| region | S | Scanner | Region the resource lives in |
+| waste_type | S | Scanner | ec2-idle, ebs-unattached, eip-unassociated, rds-idle, untagged |
+| first_seen, last_seen | S (ISO 8601 UTC) | Scanner | first_seen restarts when RESOLVED returns to DETECTED |
+| consecutive_hits | N | Scanner | Reset to 0 on CLEAR |
+| status | S | Scanner, remediator | Section 7 |
+| est_daily_cost_usd | N | Scanner | From the static price table (Section 10) |
+| alerted_at | S | Remediator | Set once per appearance, conditional on being empty |
+| claimed_at | S | Remediator | Lease start for IN_PROGRESS and SNAPSHOT_PENDING |
+| approval_token, approval_expires_at | S, S | Remediator | Set in the same write that moves the record to PENDING_APPROVAL |
+| rejected_until | S | Remediator | now + the type's grace period after a Reject |
+| failure_count | N | Remediator | Two failures hold the record in FAILED |
+| action_taken | S | Remediator | stop, tag, snapshot, delete, release, snapshot-and-delete, alert-only |
+| snapshot_id | S | Remediator | EBS or RDS snapshot created before a delete |
+| stop_cycles, restarted_at | N, S | Scanner | RDS restart tracking |
+| storage_class | S | Scanner | ebs, local-nvme or instance-store |
+| dns_referenced | BOOL | Scanner | EIP has a matching Route 53 A record |
+
+> Open design point (to settle before the table is created in Phase 2): with resource_arn as the only key, one resource can hold one record and one waste_type. S1 and S4 each carry two findings (idle and untagged), and Phase 5 scores resource and waste-type pairs separately. Under the conditional-write rule, whichever scanner writes second fails attribute_not_exists and its finding is lost. Nothing is changed here. The fix, and a deviation number if it changes the key, is decided before Phase 2 builds the table.
+
+### 5.2 finops-approvals (framework, Phase 3)
+
+| Element | Name | Type | Notes |
+| --- | --- | --- | --- |
+| Partition key | token | S | HMAC-signed with finops/approval-signing-key |
+| Attributes | resource_arn, action, expires_at, used | S, S, N or S, BOOL | expires_at is 72 hours ahead. The handler compares it with the current time itself |
+| TTL | expires_at | | Housekeeping only. Expired items can linger for days before DynamoDB removes them, so validity never depends on TTL |
+
+Losing this table in an M4 redeploy is safe. The sweep resets any PENDING_APPROVAL record whose approval_token no longer exists.
+
+---
+
+## 6. Conditional-write rule
+
+Every write to finops-resource-state is conditional, from scanners and remediator alike.
+
+| Write | Call | Condition |
+| --- | --- | --- |
+| New record | PutItem | attribute_not_exists(resource_arn) |
+| Any other change | UpdateItem | status = the status the writer just read (plus any extra guard the transition needs, such as attribute_not_exists(alerted_at) for the alert step) |
+
+A failed condition means another function moved the record first. It is logged as skipped and is not an error, so it never trips the CloudWatch error alarms. The remediator holds no PutItem on the state table at all (checked in the IAM matrix), so it can only move records that a scanner created.
+
+---
+
+## 7. Finding status lifecycle
+
+Every record moves only along these transitions. The sweep runs as the first step of every scheduled remediator run. Three transitions also clear alerted_at, so a finding that comes back is alerted again.
+
+| From | To | Set by | Condition |
+| --- | --- | --- | --- |
+| (none) | DETECTED | Scanner | First MATCH |
+| (none) or DETECTED | EXCLUDED | Scanner | Resource tagged finops-exclude=true |
+| EXCLUDED | DETECTED | Scanner | Tag removed and still MATCH. Clears alerted_at |
+| DETECTED | RESOLVED | Scanner | CLEAR |
+| RESOLVED | DETECTED | Scanner | MATCH again. first_seen restarts. Clears alerted_at |
+| DETECTED | IN_PROGRESS | Remediator | Threshold or grace passed, rejected_until absent or past. Sets claimed_at |
+| IN_PROGRESS | RESOLVED | Remediator | Live re-check gives CLEAR |
+| IN_PROGRESS | DETECTED | Remediator | Live re-check gives UNKNOWN. No action taken, logged |
+| IN_PROGRESS | PENDING_APPROVAL | Remediator | Action needs approval. Token sent. The same write sets approval_token and approval_expires_at = now + 72 hours |
+| IN_PROGRESS | SNAPSHOT_PENDING | Remediator | EBS snapshot started, snapshot_id stored |
+| IN_PROGRESS | REMEDIATED | Remediator | Stop, tag, release or RDS delete completed |
+| IN_PROGRESS | FAILED | Remediator | Action errored. failure_count + 1, alert sent |
+| IN_PROGRESS | DETECTED | Sweep | claimed_at older than 15 minutes (lease expired, for example after a timeout) |
+| PENDING_APPROVAL | IN_PROGRESS | Remediator, from the handler | Valid Approve POST before approval_expires_at |
+| PENDING_APPROVAL | REJECTED | Remediator, from the handler | Valid Reject POST. rejected_until = now + that type's grace period |
+| PENDING_APPROVAL | DETECTED | Sweep | approval_expires_at passed, or GetItem on approval_token finds nothing in finops-approvals. Clears approval_token |
+| REJECTED | DETECTED | Sweep | rejected_until passed |
+| SNAPSHOT_PENDING | REMEDIATED | Remediator | Claimed by refreshing claimed_at. Snapshot completed, volume still unattached, volume deleted |
+| SNAPSHOT_PENDING | RESOLVED | Remediator | Snapshot completed but the volume was reattached. Snapshot kept |
+| SNAPSHOT_PENDING | FAILED | Remediator | Snapshot ended in error |
+| REMEDIATED | DETECTED | Scanner | An instance the framework stopped is running or available again and still idle over RdsRecheckHours (RDS) or Ec2ObservationHours (EC2). For RDS, stop_cycles + 1. Clears alerted_at |
+| REMEDIATED | RESOLVED | Scanner | An instance the framework stopped is running again and busy |
+| FAILED | DETECTED | Scanner | MATCH again and failure_count is 1. One retry only |
+| FAILED | (held) | n/a | failure_count reaches 2. Stays FAILED until reset by hand, with an alert |
+
+When an RDS record re-enters DETECTED with stop_cycles at or above RdsEscalateAfterStops, the remediator plans snapshot-and-delete through approval instead of another stop.
+
+---
+
+## 8. Remediation by mode
+
+| Waste condition | DRY_RUN | APPROVAL | ACTIVE (AllowAutoDestructive=false) |
+| --- | --- | --- | --- |
+| Idle EC2, EBS-backed | Alert | Alert, then stop after approval | Alert, then stop after the observation window |
+| Idle EC2, EBS-backed with local NVMe (d types) | Alert | Alert, then stop after approval. The request warns that local data is lost | Same as APPROVAL, never automatic |
+| Idle EC2, instance-store root | Alert | Alert | Alert only, never terminated. Hard-coded |
+| Unattached EBS volume | Alert | Alert, then snapshot after approval once EbsGraceDays has passed. Delete on a later run once the snapshot completes | Same as APPROVAL. Automatic only if AllowAutoDestructive=true |
+| Unassociated Elastic IP | Alert | Alert, then release after approval once EipGraceDays has passed. Alert only if dns_referenced=true | Same as APPROVAL. Automatic only if AllowAutoDestructive=true and no DNS match |
+| Idle RDS instance | Alert | Alert, then stop after approval. Re-stop after a restart | Alert, then stop, and stop again after each restart |
+| RDS idle for RdsEscalateAfterStops cycles | Alert | Snapshot-and-delete request through approval. Alert only under PRODUCTION | Same as APPROVAL. Deletion keeps a final snapshot |
+| Missing CostCenter tag | Alert | Alert, then tag immediately | Alert, then tag immediately |
+
+Under SafetyProfile=PRODUCTION every delete and release row becomes alert only, whatever the mode, because the role can't perform them. An external DNS provider outside the account can't be checked from Route 53, and that gap is why EIP release stays behind approval by default.
+
+Snapshots made by the remediator copy the source's tags except any key starting with aws:. CloudFormation adds aws:cloudformation:* tags to stack resources and EC2 rejects that prefix, which would fail the whole CreateSnapshot call.
+
+---
+
+## 9. IAM matrix
+
+One role per function, each trusting lambda.amazonaws.com only, names generated by CloudFormation and published as finops-framework outputs. Deployed 2026-11-22 (Step 1.14).
+
+### 9.1 Permissions per role, as deployed
+
+| Role | Allowed | Resource scope |
+| --- | --- | --- |
+| ScannerEc2 | ec2:DescribeRegions, DescribeInstances, DescribeInstanceTypes; cloudwatch:GetMetricData | * (Describe and GetMetricData take no resource ARN) |
+| ScannerEbs | ec2:DescribeRegions, DescribeVolumes; config:GetComplianceDetailsByConfigRule | *; config-rule/* in this account and region |
+| ScannerEip | ec2:DescribeRegions, DescribeAddresses; route53:ListHostedZones, ListResourceRecordSets | *; hostedzone/* |
+| ScannerRds | ec2:DescribeRegions; rds:DescribeDBInstances; cloudwatch:GetMetricData | * |
+| ScannerTags | ec2:DescribeRegions, DescribeInstances, DescribeVolumes, DescribeAddresses; rds:DescribeDBInstances | * |
+| Every scanner | dynamodb:GetItem, PutItem, UpdateItem, Query | finops-resource-state and status-index |
+| Remediator: write | ec2:StopInstances, CreateSnapshot, CreateTags; rds:StopDBInstance, CreateDBSnapshot, AddTagsToResource | Instances, volumes, elastic IPs, snapshots and DB instances/snapshots in this account, any region |
+| Remediator: destructive | ec2:DeleteVolume, ReleaseAddress; rds:DeleteDBInstance | LAB: only with aws:ResourceTag/finops-test=true. PRODUCTION: statement absent. FULL: no tag condition |
+| Remediator: guard | Explicit Deny on all nine write actions above | Any resource with aws:ResourceTag/finops-exclude=true |
+| Remediator: re-check | ec2:DescribeInstances, DescribeInstanceTypes, DescribeVolumes, DescribeSnapshots, DescribeAddresses; rds:DescribeDBInstances, DescribeDBSnapshots; cloudwatch:GetMetricData; route53:ListHostedZones, ListResourceRecordSets | * ; hostedzone/* |
+| Remediator: data | dynamodb:GetItem, UpdateItem, Query (state table and index); GetItem, PutItem (finops-approvals); s3:PutObject remediation-audit/* (audit bucket) and findings/* (reports bucket); sns:Publish finops-alerts and finops-approvals; secretsmanager:GetSecretValue signing key | Named resources only |
+| ApprovalHandler | dynamodb:GetItem, UpdateItem on finops-approvals; secretsmanager:GetSecretValue signing key; lambda:InvokeFunction finops-remediator | Named resources only |
+| AnomalyProcessor | s3:PutObject anomalies/* (reports bucket); sns:Publish finops-alerts | Named resources only |
+| Reporter | ce:GetCostAndUsage; dynamodb:Query (state table and index); s3:PutObject costs/* and dashboard/*; sns:Publish finops-alerts | * for Cost Explorer, named resources otherwise |
+| SlackNotifier (EnableSlack) | secretsmanager:GetSecretValue finops/slack-webhook-?????? | Named secret only |
+| Every role | logs:CreateLogStream, PutLogEvents | Its own /aws/lambda/finops-* log group only |
+
+Choices inside the plan's wording, made in Step 1.14:
+
+- Every scanner holds ec2:DescribeRegions, because the region iterator has to list enabled regions before it can loop over them.
+- cloudwatch:GetMetricData sits on the EC2 and RDS scanners only. The EBS, EIP and tag scanners never read a metric, so the plan's broader wording was narrowed.
+- No role holds logs:CreateLogGroup. The framework stack creates each log group with 30-day retention, which keeps the retention setting in the template.
+- dynamodb:PutItem cannot be limited to new records through IAM, since there is no condition key for it. The conditional-write rule (Section 6) enforces that in code.
+
+### 9.2 Least-privilege test result (M1)
+
+The policy simulator (SimulatePrincipalPolicy) was run on all ten roles with 280 cases: every deny the plan lists, plus an allow case for each permission a role needs, so a role that denied everything would fail. Tag cases were passed as context entries, since the simulator doesn't read real tags. Script: scripts/iam_matrix.py.
+
+| Run | Date (MYT) | Result | Evidence |
+| --- | --- | --- | --- |
+| SafetyProfile=LAB | 2026-11-22 16:48 | 280 passed, 0 failed, 0 skipped (105 allowed, 167 implicitDeny, 8 explicitDeny) | docs/evidence/iam-matrix-LAB-20261122-1648.md and .csv |
+| SafetyProfile=PRODUCTION | 2026-11-22 16:58 | 280 passed, 0 failed, 0 skipped | docs/evidence/iam-matrix-PRODUCTION-20261122-1658.md and .csv |
+
+Only rows 164 to 167 differ between the runs: remediator DeleteVolume (ap-southeast-1 and us-east-1), ReleaseAddress and DeleteDBInstance on finops-test=true resources are allowed under LAB and implicitDeny under PRODUCTION. Writes on finops-exclude=true resources return explicitDeny under both. "Missing context" on a deny row means the tag was not supplied, which is the untagged case being tested.
+
+---
+
+## 10. Static price table
+
+Price date: **2026-11-22**. Source: AWS Price List API GetProducts (us-east-1 endpoint), public on-demand terms, retrieved by scripts/price_snapshot.py. Raw rows with usage types and effective dates: docs/evidence/price-snapshot-20261122.json. Effective dates are 2026-11-01 for every row except public IPv4 (2026-11-17). Linux, shared tenancy, RDS Single-AZ. USD.
+
+The framework never calls the Pricing API at run time. This same table is copied into finops-common in Phase 2 and feeds the scanners (est_daily_cost_usd), the reporter and the R13 recovery rate, so all three agree.
+
+| Item | Unit | ap-southeast-1 | us-east-1 | Scenario use |
+| --- | --- | --- | --- | --- |
+| EC2 t3.micro | per hour | 0.0132 | 0.0104 | S1, S1n, S7 |
+| EC2 t3.small | per hour | 0.0264 | 0.0208 | |
+| EC2 t3.medium | per hour | 0.0528 | 0.0416 | |
+| EC2 t3.large | per hour | 0.1056 | 0.0832 | S9 candidate |
+| EC2 m5.large | per hour | 0.1200 | 0.0960 | S9 candidate |
+| EC2 c5d.large | per hour | 0.1120 | 0.0960 | S8d |
+| EBS gp3 | per GB-month | 0.096 | 0.080 | S1r, S2, S2n, S6, root volumes |
+| EBS gp2 | per GB-month | 0.120 | 0.100 | |
+| EBS io1 | per GB-month (storage only, IOPS extra) | 0.138 | 0.125 | |
+| EBS st1 | per GB-month | 0.054 | 0.045 | |
+| EBS sc1 | per GB-month | 0.018 | 0.015 | |
+| EBS standard (magnetic) | per GB-month | 0.080 | 0.050 | |
+| EBS snapshot, standard tier | per GB-month | 0.050 | 0.050 | S2 snapshot |
+| Public IPv4 address, idle | per hour | 0.005 | 0.005 | S3, S3n |
+| Public IPv4 address, in use | per hour | 0.005 | 0.005 | |
+| RDS db.t4g.micro PostgreSQL | per hour | 0.025 | 0.016 | S4 candidate |
+| RDS db.t4g.micro MySQL | per hour | 0.025 | 0.016 | S4 candidate |
+| RDS db.t3.micro PostgreSQL | per hour | 0.028 | 0.018 | |
+| RDS db.t3.micro MySQL | per hour | 0.026 | 0.017 | |
+| RDS gp2 storage | per GB-month | 0.138 | 0.115 | S4 (20 GB) |
+| RDS gp3 storage | per GB-month | 0.138 | 0.115 | |
+| RDS backup and snapshot storage beyond the free allocation | per GB-month | 0.095 (provisional) | 0.095 (provisional) | S4e final snapshot |
+
+Notes on the snapshot:
+
+- gp3 rows are baseline storage only (3,000 IOPS and 125 MB/s included). Extra provisioned IOPS or throughput is not in the table, so a gp3 volume above baseline is under-costed. Acceptable for the scenario estate, which stays at baseline.
+- RDS backup storage is marked provisional. The rows kept were the Oracle (ap-southeast-1) and RDS Custom (us-east-1) entries, and the figure matches the standard RDS rate, but it is re-checked with an engine filter when finops-common's table is built in Phase 2.
+- Instance types outside this table get an estimate of "unknown" rather than a guess. The scanners still record the finding, so detection never depends on the price table.
+
+Worked figures for the R13 denominator, from the formulas below: a t3.micro in Singapore is 0.0132 × 730 = 9.64 USD per month, a 1 GiB gp3 volume is 0.096 USD per month, and an idle public IPv4 address is 0.005 × 730 = 3.65 USD per month.
+
+Cost formulas, fixed now so every component computes the same way:
+
+| Quantity | Formula |
+| --- | --- |
+| Monthly cost of an hourly resource (EC2, RDS instance, public IPv4) | hourly price × 730 |
+| Monthly cost of storage (EBS, RDS storage, snapshots) | price per GB-month × size in GiB |
+| est_daily_cost_usd | monthly cost × 12 ÷ 365 |
+| Saving from stopping EC2 or RDS | instance hours only. The EBS root volume and RDS storage keep billing while stopped |
+| Saving from deleting an EBS volume | volume storage, minus the snapshot kept (snapshot storage is charged only for the blocks used) |
+| Saving from releasing an Elastic IP | the public IPv4 charge. Every public IPv4 address bills hourly whether in use or idle, since February 2024 |
+| Saving from snapshot-and-delete of RDS | instance hours plus storage, minus the final snapshot |
+
+---
+
+## 11. Future work noted in the design
+
+The region loop in finops-common could also loop over AWS Organizations member accounts by assuming a role in each one, as Section 1.5.2.2 of the IR intends. It stays future work, as Section 1.5.3 already scopes it. Ticketing (the rest of R11), the stretch scanners and Trusted Advisor (needs Business Support+) are also deferred.
+
+---
+
+## 12. Deviations from Plan 6.0_Final
+
+| ID | Deviation | Status |
+| --- | --- | --- |
+| D1 | AWS Organizations created (management account only), because IAM Identity Center permission sets need an organization instance | Accepted 2026-11-09 |
+| D2 | Cost allocation tags activated after the first foundation deploy, because AWS lists a tag key only once it is on a resource. Backfilled from 2026-11-01 | Closed 2026-11-22 |
+| D3 | AWSServiceRoleForConfig is not managed by finops-foundation. The recorder references it by ARN, after the first part 3 deploy deadlocked and the rollback kept the role | Accepted 2026-11-20 |
+| D4 | Resources that later phases create are referenced by ARNs built from their fixed names, because their foundation exports don't exist yet. Each switches to Fn::ImportValue or !GetAtt in the phase that creates it | Temporary, open since 2026-11-22 |

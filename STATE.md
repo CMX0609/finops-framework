@@ -1,20 +1,20 @@
 # STATE.md — FinOps Framework FYP build
 
-Last updated: 2026-11-22 17:09 MYT (Step 1.15 complete: least-privilege simulator matrix 280/280 under LAB and PRODUCTION; framework back on LAB, EnableSlack=false)
+Last updated: 2026-11-22 17:26 MYT (Step 1.16: design document written with static price table dated 2026-11-22; awaiting commit)
 Build spec: FYP Development Plan 6.0_Final. Intent: Investigation Report (TP071180).
 All values below come from console screens and command output pasted during the session, not from memory.
 
 ## Where we are
 
 - **Phase:** 1 — Environment, governance and IAM
-- **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv, cost allocation tags (Step 1.13, 2026-11-22), framework IAM roles (Step 1.14), least-privilege simulator test (Step 1.15)
+- **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv, cost allocation tags (Step 1.13, 2026-11-22), framework IAM roles (Step 1.14), least-privilege simulator test (Step 1.15), design document (Step 1.16, docs/design-document.md)
 - **Foundation:** Phase 1 resources deployed (parts 1-3, 2026-11-20)
 - **Framework:** Phase 1 IAM roles deployed (Step 1.14, 2026-11-22, SafetyProfile=LAB, EnableSlack=false)
-- **Not started:** design document, deploy.sh, Pricing Calculator estimate
+- **Not started:** deploy.sh, Pricing Calculator estimate
 
 ## Exact next step
 
-**Step 1.16:** design document in docs/ (thresholds, observation windows, per-type grace periods, DynamoDB key schema, conditional-write rule, scanner results, full status transition table, IAM matrix, static price table with its date, SAM CLI version 1.171.0). Then deploy.sh, then the Pricing Calculator estimate, then the M1 exit check.
+**Step 1.17:** deploy.sh (Git Bash): deploys finops-foundation, then finops-framework (R10), never deletes anything, and must succeed from a clean checkout with no secret values in samconfig.toml. Then Step 1.18 Pricing Calculator estimate against the plan's cost table, then the M1 exit check.
 To re-run the matrix later: `sam deploy --config-env framework --parameter-overrides FoundationStackName=finops-foundation SafetyProfile=<LAB|PRODUCTION> EnableSlack=true`, then `python scripts/iam_matrix.py --expect-profile <LAB|PRODUCTION>`, then `sam deploy --config-env framework` to restore the samconfig values.
 Design document note: required-tags scope is EC2 instance, EBS volume and RDS instance, because REQUIRED_TAGS does not support AWS::EC2::EIP.
 
@@ -87,9 +87,9 @@ Design document note: required-tags scope is EC2 instance, EBS volume and RDS in
 | Item | Value |
 | --- | --- |
 | Path | C:\Users\Maxcm\finops-framework |
-| Branch / last commit | main / ae7c2a6 "Step 1.14: finops-framework IAM roles (9 roles, SafetyProfile=LAB), D4 recorded". Before it: d78cdeb (Step 1.13), ebd836f (Foundation part 3, D3) |
-| Folders | src/, layers/common/, tests/, scenarios/, docs/evidence/ (Step 1.15 results), scripts/ (iam_matrix.py; not in the plan's repo list, holds live-AWS scripts so tests/ stays pytest+moto only) |
-| Tracked files | .gitignore, .gitattributes, requirements-dev.txt, STATE.md, foundation.yaml, samconfig.toml, template.yaml (ae7c2a6). Not yet confirmed committed: scripts/iam_matrix.py, docs/evidence/iam-matrix-LAB-20261122-1648.md/.csv, docs/evidence/iam-matrix-PRODUCTION-20261122-1658.md/.csv |
+| Branch / last commit | main / 33abb8d "Step 1.15: least-privilege simulator matrix, 280/280 under LAB and PRODUCTION (M1 check passed)". Before it: ae7c2a6 (Step 1.14), d78cdeb (Step 1.13), ebd836f (Foundation part 3, D3) |
+| Folders | src/, layers/common/, tests/, scenarios/, docs/ (design-document.md), docs/evidence/ (IAM matrix results, price snapshot), scripts/ (iam_matrix.py, price_snapshot.py; not in the plan's repo list, holds live-AWS scripts so tests/ stays pytest+moto only) |
+| Tracked files | .gitignore, .gitattributes, requirements-dev.txt, STATE.md, foundation.yaml, samconfig.toml, template.yaml (ae7c2a6), scripts/iam_matrix.py and the four docs/evidence/iam-matrix-* files (33abb8d). Not yet confirmed committed: docs/design-document.md, scripts/price_snapshot.py, docs/evidence/price-snapshot-20261122.json |
 | Remote | None (optional private GitHub repo not decided) |
 
 ## Deployed resources
@@ -126,6 +126,7 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 | FoundationStackName | finops-foundation (deployed) | samconfig.toml [framework] |
 | SafetyProfile (deployed) | LAB | samconfig.toml [framework]. PRODUCTION deployed only for the Step 1.15 run (16:52-17:03 MYT) |
 | EnableSlack (framework, deployed) | false | samconfig.toml [framework]. true only for the Step 1.15 runs (16:43-17:03 MYT) |
+| Static price table | Dated 2026-11-22, Price List API, ap-southeast-1 and us-east-1 (e.g. t3.micro 0.0132/0.0104 USD per hour, gp3 0.096/0.080 USD per GB-month, public IPv4 0.005 USD per hour). RDS backup storage 0.095 provisional | docs/design-document.md Section 10, docs/evidence/price-snapshot-20261122.json |
 | Thresholds (STANDARD) | CpuThreshold 5%, Ec2ObservationHours 168, RdsObservationHours 168, RdsRecheckHours 24, EbsGraceDays 14, EipGraceDays 7, RdsEscalateAfterStops 3 | Plan. Not deployed |
 
 ## Milestone M1 exit check
@@ -139,7 +140,7 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 | CloudTrail log files landing in the audit bucket | Passed 2026-11-20 (ap-southeast-1 and us-east-1 .json.gz files under cloudtrail/AWSLogs/048792022733/CloudTrail/) |
 | Signing-key secret exists with a generated value | Passed 2026-11-20 (created by GenerateSecretString; describe-secret confirms it exists) |
 | Least-privilege simulator matrix passes under LAB and PRODUCTION | **Passed 2026-11-22.** scripts/iam_matrix.py (SimulatePrincipalPolicy, 280 cases over all 10 roles incl. SlackNotifier). LAB 16:48 MYT: 280 passed, 0 failed, 0 skipped (105 allowed, 167 implicitDeny, 8 explicitDeny). PRODUCTION 16:58 MYT: 280 passed, 0 failed, 0 skipped. Only rows 164-167 differ (remediator DeleteVolume ap-southeast-1 and us-east-1, ReleaseAddress, DeleteDBInstance on finops-test=true: allowed under LAB, implicitDeny under PRODUCTION). finops-exclude=true writes explicitDeny under both. get-role-policy under PRODUCTION showed no DestructiveBySafetyProfile Sid, DenyWritesOnExcluded present. Evidence: docs/evidence/iam-matrix-LAB-20261122-1648.md/.csv and iam-matrix-PRODUCTION-20261122-1658.md/.csv. Report note: "missing context" on deny rows means the tag was not supplied, i.e. the untagged case being tested |
-| Design document committed (including the transition table and the conditional-write rule) | Pending |
+| Design document committed (including the transition table and the conditional-write rule) | Written 2026-11-22 (docs/design-document.md): versions incl. SAM CLI 1.171.0, parameters, tags, thresholds with rationale, detection rules, scanner results, key schemas, conditional-write rule, full transition table, mode table, IAM matrix with 280/280 results, static price table dated 2026-11-22, cost formulas, future work, D1-D4. Passes once committed |
 | ./deploy.sh succeeds from a clean checkout, and samconfig.toml holds no secrets | Pending |
 | Pricing Calculator estimate recorded against the cost table | Pending |
 
@@ -156,7 +157,8 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 
 1. If a Gmail address returns ConfirmationWasAuthenticated=false after CLI confirmation, the plan says to switch to an address the mail provider doesn't scan.
 2. AWS console UI was refreshed around 2026-11-12 (new navigation bar; Amazon Q in the console renamed "AWS assistant" on 2026-11-05). No effect on the templates or CLI steps. Console paths in instructions may need adjusting from screenshots.
-
 3. Within-spec IAM choices made in Step 1.14 (for the design document's IAM matrix): every scanner has ec2:DescribeRegions for the region loop; cloudwatch:GetMetricData only on the EC2 and RDS scanners; no logs:CreateLogGroup on any role, because the framework creates each log group with 30-day retention.
+4. **Open design point, decide before Phase 2 creates finops-resource-state:** with resource_arn as the only key, one resource holds one record and one waste_type. S1 and S4 each have two findings (idle and untagged), and Phase 5 scores pairs separately, so the second scanner's PutItem fails attribute_not_exists and that finding is lost. Likely fix: add sort key waste_type. Needs a decision and a deviation number if the key changes. Not changed yet (design document Section 5.1).
+5. Price table follow-ups for Phase 2: re-check RDS backup storage (0.095) with an engine filter; instance types outside the table get an "unknown" estimate (design choice in Section 10, not in the plan); gp3 above baseline IOPS/throughput is under-costed.
 
 Closed: Lambda quota approved (1000); Cost Explorer data ready; AlertEmail/ApproverEmail decided.

@@ -1,0 +1,446 @@
+{
+  "retrieved": "2026-11-22",
+  "source": "AWS Price List API GetProducts (us-east-1 endpoint), OnDemand terms",
+  "rows": [
+    {
+      "item": "EC2 t3.micro Linux on-demand",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.0132,
+      "unit": "Hrs",
+      "description": "$0.0132 per On Demand Linux t3.micro Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-BoxUsage:t3.micro"
+    },
+    {
+      "item": "EC2 t3.small Linux on-demand",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.0264,
+      "unit": "Hrs",
+      "description": "$0.0264 per On Demand Linux t3.small Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-BoxUsage:t3.small"
+    },
+    {
+      "item": "EC2 t3.medium Linux on-demand",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.0528,
+      "unit": "Hrs",
+      "description": "$0.0528 per On Demand Linux t3.medium Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-BoxUsage:t3.medium"
+    },
+    {
+      "item": "EC2 t3.large Linux on-demand",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.1056,
+      "unit": "Hrs",
+      "description": "$0.1056 per On Demand Linux t3.large Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-BoxUsage:t3.large"
+    },
+    {
+      "item": "EC2 m5.large Linux on-demand",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.12,
+      "unit": "Hrs",
+      "description": "$0.12 per On Demand Linux m5.large Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-BoxUsage:m5.large"
+    },
+    {
+      "item": "EC2 c5d.large Linux on-demand",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.112,
+      "unit": "Hrs",
+      "description": "$0.112 per On Demand Linux c5d.large Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-BoxUsage:c5d.large"
+    },
+    {
+      "item": "EBS gp3 storage",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.096,
+      "unit": "GB-Mo",
+      "description": "$0.096 per GB-month of General Purpose (gp3) provisioned storage - Asia Pacific (Singapore)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-EBS:VolumeUsage.gp3"
+    },
+    {
+      "item": "EBS gp2 storage",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.12,
+      "unit": "GB-Mo",
+      "description": "$0.12 per GB-month of General Purpose SSD (gp2) provisioned storage - Asia Pacific (Singapore)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-EBS:VolumeUsage.gp2"
+    },
+    {
+      "item": "EBS io1 storage",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.138,
+      "unit": "GB-Mo",
+      "description": "$0.138 per GB-month of Provisioned IOPS SSD (io1)  provisioned storage - Asia Pacific (Singapore)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-EBS:VolumeUsage.piops"
+    },
+    {
+      "item": "EBS st1 storage",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.054,
+      "unit": "GB-Mo",
+      "description": "$0.054 per GB-month of Throughput Optimized HDD (st1) provisioned storage - Asia Pacific (Singapore)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-EBS:VolumeUsage.st1"
+    },
+    {
+      "item": "EBS sc1 storage",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.018,
+      "unit": "GB-Mo",
+      "description": "$0.018 per GB-month of Cold HDD (sc1) provisioned storage - Asia Pacific (Singapore)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-EBS:VolumeUsage.sc1"
+    },
+    {
+      "item": "EBS standard storage",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.08,
+      "unit": "GB-Mo",
+      "description": "$0.08 per GB-month of Magnetic provisioned storage - Asia Pacific (Singapore)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-EBS:VolumeUsage"
+    },
+    {
+      "item": "EBS snapshot (standard tier)",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.05,
+      "unit": "GB-Mo",
+      "description": "$0.05 per GB-Month of snapshot data stored - Asia Pacific (Singapore)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-EBS:SnapshotUsage"
+    },
+    {
+      "item": "Public IPv4 address, idle",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.005,
+      "unit": "Hrs",
+      "description": "$0.005 per Idle public IPv4 address per hour",
+      "effective_date": "2026-11-17T00:00:00Z",
+      "usagetype": "APS1-PublicIPv4:IdleAddress"
+    },
+    {
+      "item": "Public IPv4 address, in use",
+      "region": "ap-southeast-1",
+      "status": "OK",
+      "usd": 0.005,
+      "unit": "Hrs",
+      "description": "$0.005 per In-use public IPv4 address per hour",
+      "effective_date": "2026-11-17T00:00:00Z",
+      "usagetype": "APS1-PublicIPv4:InUseAddress"
+    },
+    {
+      "item": "RDS db.t4g.micro PostgreSQL Single-AZ",
+      "region": "ap-southeast-1",
+      "status": "2 prices, lowest kept",
+      "usd": 0.025,
+      "unit": "Hrs",
+      "description": "$ 0.025 per RDS db.t4g.micro Single-AZ instance hour (or partial hour) running PostgreSQL",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-InstanceUsage:db.t4g.micro"
+    },
+    {
+      "item": "RDS db.t4g.micro MySQL Single-AZ",
+      "region": "ap-southeast-1",
+      "status": "2 prices, lowest kept",
+      "usd": 0.025,
+      "unit": "Hrs",
+      "description": "$ 0.025 per RDS db.t4g.micro Single-AZ instance hour (or partial hour) running MySQL",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-InstanceUsage:db.t4g.micro"
+    },
+    {
+      "item": "RDS db.t3.micro PostgreSQL Single-AZ",
+      "region": "ap-southeast-1",
+      "status": "2 prices, lowest kept",
+      "usd": 0.028,
+      "unit": "Hrs",
+      "description": "USD 0.028 per db.t3.micro Single-AZ instance hour (or partial hour) running PostgreSQL",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-InstanceUsage:db.t3.micro"
+    },
+    {
+      "item": "RDS db.t3.micro MySQL Single-AZ",
+      "region": "ap-southeast-1",
+      "status": "2 prices, lowest kept",
+      "usd": 0.026,
+      "unit": "Hrs",
+      "description": "USD 0.026 per db.t3.micro Single-AZ instance hour (or partial hour) running MySQL",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-InstanceUsage:db.t3.micro"
+    },
+    {
+      "item": "RDS gp2 storage Single-AZ",
+      "region": "ap-southeast-1",
+      "status": "7 prices, lowest kept",
+      "usd": 0.138,
+      "unit": "GB-Mo",
+      "description": "$0.138 per GB-month of provisioned gp2 storage running MariaDB",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-RDS:GP2-Storage"
+    },
+    {
+      "item": "RDS gp3 storage Single-AZ",
+      "region": "ap-southeast-1",
+      "status": "10 prices, lowest kept",
+      "usd": 0.138,
+      "unit": "GB-Mo",
+      "description": "$0.138 per GB-month of provisioned GP3 storage",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-RDS:GP3-Storage"
+    },
+    {
+      "item": "RDS backup/snapshot storage",
+      "region": "ap-southeast-1",
+      "status": "17 prices, lowest kept",
+      "usd": 0.095,
+      "unit": "GB-Mo",
+      "description": "$0.095 per additional GB-month of backup storage exceeding free allocation running  Oracle EE on Outposts",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "APS1-RDS:ChargedBackupUsage"
+    },
+    {
+      "item": "EC2 t3.micro Linux on-demand",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.0104,
+      "unit": "Hrs",
+      "description": "$0.0104 per On Demand Linux t3.micro Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "BoxUsage:t3.micro"
+    },
+    {
+      "item": "EC2 t3.small Linux on-demand",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.0208,
+      "unit": "Hrs",
+      "description": "$0.0208 per On Demand Linux t3.small Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "BoxUsage:t3.small"
+    },
+    {
+      "item": "EC2 t3.medium Linux on-demand",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.0416,
+      "unit": "Hrs",
+      "description": "$0.0416 per On Demand Linux t3.medium Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "BoxUsage:t3.medium"
+    },
+    {
+      "item": "EC2 t3.large Linux on-demand",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.0832,
+      "unit": "Hrs",
+      "description": "$0.0832 per On Demand Linux t3.large Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "BoxUsage:t3.large"
+    },
+    {
+      "item": "EC2 m5.large Linux on-demand",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.096,
+      "unit": "Hrs",
+      "description": "$0.096 per On Demand Linux m5.large Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "BoxUsage:m5.large"
+    },
+    {
+      "item": "EC2 c5d.large Linux on-demand",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.096,
+      "unit": "Hrs",
+      "description": "$0.096 per On Demand Linux c5d.large Instance Hour",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "BoxUsage:c5d.large"
+    },
+    {
+      "item": "EBS gp3 storage",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.08,
+      "unit": "GB-Mo",
+      "description": "$0.08 per GB-month of General Purpose (gp3) provisioned storage - US East (N. Virginia)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "EBS:VolumeUsage.gp3"
+    },
+    {
+      "item": "EBS gp2 storage",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.1,
+      "unit": "GB-Mo",
+      "description": "$0.10 per GB-month of General Purpose SSD (gp2) provisioned storage - US East (Northern Virginia)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "EBS:VolumeUsage.gp2"
+    },
+    {
+      "item": "EBS io1 storage",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.125,
+      "unit": "GB-Mo",
+      "description": "$0.125 per GB-month of Provisioned IOPS SSD (io1)  provisioned storage - US East (Northern Virginia)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "EBS:VolumeUsage.piops"
+    },
+    {
+      "item": "EBS st1 storage",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.045,
+      "unit": "GB-Mo",
+      "description": "$0.045 per GB-month of Throughput Optimized HDD (st1) provisioned storage - US East (Northern Virginia)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "EBS:VolumeUsage.st1"
+    },
+    {
+      "item": "EBS sc1 storage",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.015,
+      "unit": "GB-Mo",
+      "description": "$0.015 per GB-month of Cold HDD (sc1) provisioned storage - US East (Northern Virginia)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "EBS:VolumeUsage.sc1"
+    },
+    {
+      "item": "EBS standard storage",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.05,
+      "unit": "GB-Mo",
+      "description": "$0.05 per GB-month of Magnetic provisioned storage - US East (Northern Virginia)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "EBS:VolumeUsage"
+    },
+    {
+      "item": "EBS snapshot (standard tier)",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.05,
+      "unit": "GB-Mo",
+      "description": "$0.05 per GB-Month of snapshot data stored - US East (Northern Virginia)",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "EBS:SnapshotUsage"
+    },
+    {
+      "item": "Public IPv4 address, idle",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.005,
+      "unit": "Hrs",
+      "description": "$0.005 per Idle public IPv4 address per hour",
+      "effective_date": "2026-11-17T00:00:00Z",
+      "usagetype": "USE1-PublicIPv4:IdleAddress"
+    },
+    {
+      "item": "Public IPv4 address, in use",
+      "region": "us-east-1",
+      "status": "OK",
+      "usd": 0.005,
+      "unit": "Hrs",
+      "description": "$0.005 per In-use public IPv4 address per hour",
+      "effective_date": "2026-11-17T00:00:00Z",
+      "usagetype": "USE1-PublicIPv4:InUseAddress"
+    },
+    {
+      "item": "RDS db.t4g.micro PostgreSQL Single-AZ",
+      "region": "us-east-1",
+      "status": "2 prices, lowest kept",
+      "usd": 0.016,
+      "unit": "Hrs",
+      "description": "$ 0.016 per RDS db.t4g.micro Single-AZ instance hour (or partial hour) running PostgreSQL",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "InstanceUsage:db.t4g.micro"
+    },
+    {
+      "item": "RDS db.t4g.micro MySQL Single-AZ",
+      "region": "us-east-1",
+      "status": "2 prices, lowest kept",
+      "usd": 0.016,
+      "unit": "Hrs",
+      "description": "$ 0.016 per RDS db.t4g.micro Single-AZ instance hour (or partial hour) running MySQL",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "UnusedBox:db.t4g.micro"
+    },
+    {
+      "item": "RDS db.t3.micro PostgreSQL Single-AZ",
+      "region": "us-east-1",
+      "status": "2 prices, lowest kept",
+      "usd": 0.018,
+      "unit": "Hrs",
+      "description": "USD 0.018 per db.t3.micro Single-AZ instance hour (or partial hour) running PostgreSQL",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "UnusedBox:db.t3.micro"
+    },
+    {
+      "item": "RDS db.t3.micro MySQL Single-AZ",
+      "region": "us-east-1",
+      "status": "2 prices, lowest kept",
+      "usd": 0.017,
+      "unit": "Hrs",
+      "description": "USD 0.017 per db.t3.micro Single-AZ instance hour (or partial hour) running MySQL",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "InstanceUsage:db.t3.micro"
+    },
+    {
+      "item": "RDS gp2 storage Single-AZ",
+      "region": "us-east-1",
+      "status": "7 prices, lowest kept",
+      "usd": 0.115,
+      "unit": "GB-Mo",
+      "description": "$0.115 per GB-month of provisioned GP2 storage",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "RDS:GP2-Storage"
+    },
+    {
+      "item": "RDS gp3 storage Single-AZ",
+      "region": "us-east-1",
+      "status": "10 prices, lowest kept",
+      "usd": 0.115,
+      "unit": "GB-Mo",
+      "description": "$0.115 per GB-month of provisioned GP3 storage",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "RDS:GP3-Storage"
+    },
+    {
+      "item": "RDS backup/snapshot storage",
+      "region": "us-east-1",
+      "status": "17 prices, lowest kept",
+      "usd": 0.095,
+      "unit": "GB-Mo",
+      "description": "$0.095 per additional GB-month of backup storage exceeding free allocation",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "usagetype": "RDSCustom:ChargedBackupUsage"
+    }
+  ]
+}
