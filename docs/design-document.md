@@ -368,3 +368,38 @@ The region loop in finops-common could also loop over AWS Organizations member a
 | D5 | Budget recipient verified once through the emailed console link. AWS Budgets has required this for recipients added from 2026-09-30, and an unverified recipient gets no alerts. It is not an SNS subscription, so the CLI-only rule for SNS doesn't apply | Accepted 2026-11-22 |
 | D6 | M1's "anomaly monitor shows Active" is evidenced by a same-day LastEvaluatedDate and the monitor's month-to-date spend, because the console and API no longer expose a monitor status | Accepted 2026-11-22 |
 | D7 | finops-resource-state adds sort key waste_type to the plan's partition key resource_arn. Without it, two waste types on one resource (S1, S4) collide under attribute_not_exists and the second finding is lost, though Phase 5 scores them separately. finops-approvals gains a waste_type attribute so the remediator can rebuild the key | Accepted 2026-11-23 |
+
+---
+
+## 13. finops-common layer (Phase 2, Step 2.2)
+
+Lambda Layer finops-common, version 1.0.0, declared in template.yaml as CommonLayer (python3.12, arm64). Prebuilt layout: the code sits in layers/common/python/finops_common/, the path Lambda puts on sys.path (/opt/python). The layer has no third-party dependencies (boto3 ships with the runtime), so `sam deploy` zips the folder as it is and deploy.sh needs no `sam build` step. Packaging is not specified by the plan, so this is a choice, not a deviation.
+
+| Module | Holds |
+| --- | --- |
+| constants | Status names, scan results, waste types, resource types, storage classes, control tags |
+| log | Structured logger: one JSON object per line (ts, level, component, event, fields) on stdout, for CloudWatch Logs Insights |
+| settings | Parameters from environment variables with the Section 3 STANDARD defaults. Profile=TEST sets the three hour values to 1. Invalid values fail the invocation |
+| regions | Region list (ScanRegions, or DescribeRegions with AllRegions=false), and for_each_region(), which runs a scan per region (6 threads, 5 s connect and 20 s read timeouts, 3 attempts) and reports clean and failed regions |
+| prices | The Section 10 table and formulas. Anything missing returns None |
+| state | The Section 7 transition table, decide(), and StateStore with the Section 6 conditional writes |
+
+How the state helpers apply the plan. Where the plan doesn't say, the choice is marked as such.
+
+| Rule | Behaviour |
+| --- | --- |
+| Transition table | Each Section 7 row is a (from, to) pair with the actors allowed to make it: 23 pairs, because IN_PROGRESS to DETECTED is shared by the remediator and the sweep, and "held" is not a move. Any other move raises InvalidTransition, which is a programming error. A same-status write (refreshing last_seen or claimed_at) is allowed |
+| Conditional writes | put_new: PutItem with attribute_not_exists(resource_arn). transition: UpdateItem conditioned on status = the status just read, plus an optional extra guard (for example attribute_not_exists(alerted_at)). A failed condition logs conditional_write_skipped at INFO and returns False. Any other DynamoDB error is raised |
+| Reads | GetItem uses ConsistentRead, so the condition is built from the latest status. query_status reads status-index (projection ALL) and pages through every result |
+| UNKNOWN | No write. Logged as scan_unknown at WARNING |
+| Clear-down of unseen resources | reconcile_missing() resolves DETECTED records the scan didn't see, only in regions that scanned cleanly. Scanners pass every resource they evaluated, whatever the result, so an UNKNOWN resource is never cleared this way |
+| Excluded resources (choice) | A record is created as EXCLUDED only when the resource also matches the waste condition. A busy excluded instance has no finding, so it gets no record |
+| Remediator-owned statuses (choice) | Scanners never write IN_PROGRESS, PENDING_APPROVAL, REJECTED or SNAPSHOT_PENDING records. The remediator's live re-check and the sweep move them |
+| REMEDIATED | Only ec2-idle and rds-idle can leave REMEDIATED through a scanner, and only when the resource is running or available again: idle goes to DETECTED (rds-idle stop_cycles + 1, clears alerted_at and restarted_at), busy goes to RESOLVED. A stopped or deleted resource leaves the record REMEDIATED. mark_restarted() sets restarted_at once |
+| EXCLUDED to DETECTED (choice) | first_seen is kept and only alerted_at is cleared, as Section 7 says. Only RESOLVED to DETECTED restarts first_seen |
+| FAILED | failure_count 1 and MATCH goes back to DETECTED once. At failure_count 2 the record is held |
+| Counters | consecutive_hits is 1 on create and on re-entry to DETECTED, +1 on each further MATCH, and 0 on RESOLVED. failure_count starts at 0. stop_cycles starts at 0 for ec2-idle and rds-idle |
+| Timestamps | ISO 8601 UTC with seconds and a Z suffix (2026-11-23T01:00:00Z), so last_seen sorts correctly as the status-index sort key |
+| Numbers | Floats are stored as Decimal. est_daily_cost_usd is left out when the price table has no entry |
+
+Unit tests for the layer: tests/test_common_*.py, 69 cases, pytest with moto. The test table is built from foundation.yaml's own ResourceStateTable definition, so the tests use the deployed key schema. They include the D7 case (two waste types on one resource), a lost conditional write, a create race, a failed region, the REMEDIATED cases, the FAILED retry limit, and every snapshot row against the price module.

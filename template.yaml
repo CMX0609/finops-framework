@@ -3,8 +3,8 @@ Transform: AWS::Serverless-2016-10-31
 Description: >-
   finops-framework: everything that runs (Plan 6.0_Final). Safe to delete and
   redeploy. Phase 1 (Step 1.14): one IAM execution role per function, each
-  trusting lambda.amazonaws.com only. Lambdas, layer, schedules, approvals
-  table, function URL and alarms are added in Phases 2-4.
+  trusting lambda.amazonaws.com only. Phase 2: finops-common layer. Lambdas,
+  schedules, approvals table, function URL and alarms are added in Phases 2-4.
 
 # Deviation D4 (temporary): resources that later phases create are referenced
 # by ARNs built from the plan's fixed names (!Sub), because their foundation
@@ -40,6 +40,24 @@ Conditions:
   SlackEnabled: !Equals [!Ref EnableSlack, "true"]
 
 Resources:
+  # =====================================================================
+  # Shared Lambda Layer finops-common (Phase 2, Step 2.2). Prebuilt layout:
+  # layers/common/python/finops_common/, which Lambda extracts to
+  # /opt/python. No third-party packages (boto3 comes with the runtime), so
+  # sam deploy zips the folder as is and no sam build step is needed.
+  # =====================================================================
+  CommonLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: finops-common
+      Description: finops-framework shared code - region iterator, state store, price table 2026-11-22, logger
+      ContentUri: layers/common/
+      CompatibleRuntimes:
+        - python3.12
+      CompatibleArchitectures:
+        - arm64
+      RetentionPolicy: Delete
+
   # =====================================================================
   # Scanner roles (Phase 2 functions). Read-only on every resource. The
   # only writes are to the state table and to the function's own log group.
@@ -600,6 +618,9 @@ Resources:
                 Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-slack-notifier:*"
 
 Outputs:
+  CommonLayerArn:
+    Description: finops-common layer version ARN
+    Value: !Ref CommonLayer
   SafetyProfileDeployed:
     Description: SafetyProfile this stack was deployed with
     Value: !Ref SafetyProfile
