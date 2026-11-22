@@ -2,7 +2,7 @@
 
 Project: Event-driven serverless FinOps framework on AWS (FYP, TP071180 Chai Ming Xuan)
 Build specification: FYP Development Plan 6.0_Final. Intent: Investigation Report (IR).
-Status: Phase 1 (M1 design). First written 2026-11-22. Account 048792022733, home region ap-southeast-1.
+Status: Phase 1 (M1 design), updated in Phase 2. First written 2026-11-22. Account 048792022733, home region ap-southeast-1.
 
 This document holds every number and rule the code is built against, so they can be checked here instead of being read out of the source. Section 3.1.3 of the IR asks for exactly that: thresholds written down with their observation windows where a supervisor can see them. When a later phase changes a value, the change goes here first.
 
@@ -115,7 +115,8 @@ On-demand capacity. Kept in the foundation so M4's framework redeploy keeps the 
 
 | Element | Name | Type | Notes |
 | --- | --- | --- | --- |
-| Partition key | resource_arn | S | As the plan specifies. See the open design point below the attribute table |
+| Partition key | resource_arn | S | As the plan specifies |
+| Sort key | waste_type | S | Added by Deviation D7 (2026-11-23). One item per resource and waste type |
 | GSI status-index | partition key status, sort key last_seen | S, S | Used by the remediator sweep and claim steps, and by the reporter |
 
 | Attribute | Type | Set by | Meaning |
@@ -138,14 +139,14 @@ On-demand capacity. Kept in the foundation so M4's framework redeploy keeps the 
 | storage_class | S | Scanner | ebs, local-nvme or instance-store |
 | dns_referenced | BOOL | Scanner | EIP has a matching Route 53 A record |
 
-> Open design point (to settle before the table is created in Phase 2): with resource_arn as the only key, one resource can hold one record and one waste_type. S1 and S4 each carry two findings (idle and untagged), and Phase 5 scores resource and waste-type pairs separately. Under the conditional-write rule, whichever scanner writes second fails attribute_not_exists and its finding is lost. Nothing is changed here. The fix, and a deviation number if it changes the key, is decided before Phase 2 builds the table.
+> Key decision (Deviation D7, 2026-11-23). With resource_arn as the only key, one resource could hold one record and one waste_type. S1 and S4 each carry two findings (idle and untagged), and Phase 5 scores resource and waste-type pairs separately, so under the conditional-write rule the second scanner's PutItem would fail attribute_not_exists and its finding would be lost. The table therefore adds sort key waste_type. Each pair is its own item with its own status, so an untagged finding can be tagged at once while the idle finding on the same resource waits for approval. The partition key, the attributes, status-index and the IAM permissions are unchanged. Two alternatives were rejected: a single concatenated key (resource_arn#waste_type) loses the Query for all findings on one resource, and a map of findings inside one item can't be indexed by status-index. Deployed in finops-foundation on 2026-11-23 and exported as finops-foundation-StateTableName and finops-foundation-StateTableArn.
 
 ### 5.2 finops-approvals (framework, Phase 3)
 
 | Element | Name | Type | Notes |
 | --- | --- | --- | --- |
 | Partition key | token | S | HMAC-signed with finops/approval-signing-key |
-| Attributes | resource_arn, action, expires_at, used | S, S, N or S, BOOL | expires_at is 72 hours ahead. The handler compares it with the current time itself |
+| Attributes | resource_arn, waste_type, action, expires_at, used | S, S, S, N or S, BOOL | expires_at is 72 hours ahead. The handler compares it with the current time itself. waste_type (D7) lets the remediator rebuild the state-table key |
 | TTL | expires_at | | Housekeeping only. Expired items can linger for days before DynamoDB removes them, so validity never depends on TTL |
 
 Losing this table in an M4 redeploy is safe. The sweep resets any PENDING_APPROVAL record whose approval_token no longer exists.
@@ -158,7 +159,7 @@ Every write to finops-resource-state is conditional, from scanners and remediato
 
 | Write | Call | Condition |
 | --- | --- | --- |
-| New record | PutItem | attribute_not_exists(resource_arn) |
+| New record | PutItem | attribute_not_exists(resource_arn). With the D7 composite key, this checks whether an item exists for that exact resource_arn and waste_type pair |
 | Any other change | UpdateItem | status = the status the writer just read (plus any extra guard the transition needs, such as attribute_not_exists(alerted_at) for the alert step) |
 
 A failed condition means another function moved the record first. It is logged as skipped and is not an error, so it never trips the CloudWatch error alarms. The remediator holds no PutItem on the state table at all (checked in the IAM matrix), so it can only move records that a scanner created.
@@ -363,6 +364,7 @@ The region loop in finops-common could also loop over AWS Organizations member a
 | D1 | AWS Organizations created (management account only), because IAM Identity Center permission sets need an organization instance | Accepted 2026-11-09 |
 | D2 | Cost allocation tags activated after the first foundation deploy, because AWS lists a tag key only once it is on a resource. Backfilled from 2026-11-01 | Closed 2026-11-22 |
 | D3 | AWSServiceRoleForConfig is not managed by finops-foundation. The recorder references it by ARN, after the first part 3 deploy deadlocked and the rollback kept the role | Accepted 2026-11-20 |
-| D4 | Resources that later phases create are referenced by ARNs built from their fixed names, because their foundation exports don't exist yet. Each switches to Fn::ImportValue or !GetAtt in the phase that creates it | Temporary, open since 2026-11-22 |
+| D4 | Resources that later phases create are referenced by ARNs built from their fixed names, because their foundation exports don't exist yet. Each switches to Fn::ImportValue or !GetAtt in the phase that creates it | Temporary, open since 2026-11-22. State table and status-index switched to Fn::ImportValue 2026-11-23 (Step 2.1c) |
 | D5 | Budget recipient verified once through the emailed console link. AWS Budgets has required this for recipients added from 2026-09-30, and an unverified recipient gets no alerts. It is not an SNS subscription, so the CLI-only rule for SNS doesn't apply | Accepted 2026-11-22 |
 | D6 | M1's "anomaly monitor shows Active" is evidenced by a same-day LastEvaluatedDate and the monitor's month-to-date spend, because the console and API no longer expose a monitor status | Accepted 2026-11-22 |
+| D7 | finops-resource-state adds sort key waste_type to the plan's partition key resource_arn. Without it, two waste types on one resource (S1, S4) collide under attribute_not_exists and the second finding is lost, though Phase 5 scores them separately. finops-approvals gains a waste_type attribute so the remediator can rebuild the key | Accepted 2026-11-23 |

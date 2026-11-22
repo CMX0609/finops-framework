@@ -12,6 +12,8 @@ Description: >-
 # deploy. Each one switches to Fn::ImportValue (foundation) or !GetAtt
 # (this stack) in the phase that creates it. Resources that exist today are
 # already imported.
+# Phase 2 (Step 2.1c): finops-resource-state and status-index now imported
+# from ${FoundationStackName}-StateTableArn.
 
 Parameters:
   FoundationStackName:
@@ -77,8 +79,11 @@ Resources:
                   - dynamodb:UpdateItem
                   - dynamodb:Query
                 Resource:
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+                  - Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
+                  - !Sub
+                    - "${StateTableArn}/index/status-index"
+                    - StateTableArn:
+                        Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
               - Sid: OwnLogGroup
                 Effect: Allow
                 Action:
@@ -120,8 +125,11 @@ Resources:
                   - dynamodb:UpdateItem
                   - dynamodb:Query
                 Resource:
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+                  - Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
+                  - !Sub
+                    - "${StateTableArn}/index/status-index"
+                    - StateTableArn:
+                        Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
               - Sid: OwnLogGroup
                 Effect: Allow
                 Action:
@@ -167,8 +175,11 @@ Resources:
                   - dynamodb:UpdateItem
                   - dynamodb:Query
                 Resource:
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+                  - Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
+                  - !Sub
+                    - "${StateTableArn}/index/status-index"
+                    - StateTableArn:
+                        Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
               - Sid: OwnLogGroup
                 Effect: Allow
                 Action:
@@ -212,8 +223,11 @@ Resources:
                   - dynamodb:UpdateItem
                   - dynamodb:Query
                 Resource:
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+                  - Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
+                  - !Sub
+                    - "${StateTableArn}/index/status-index"
+                    - StateTableArn:
+                        Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
               - Sid: OwnLogGroup
                 Effect: Allow
                 Action:
@@ -254,8 +268,11 @@ Resources:
                   - dynamodb:UpdateItem
                   - dynamodb:Query
                 Resource:
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+                  - Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
+                  - !Sub
+                    - "${StateTableArn}/index/status-index"
+                    - StateTableArn:
+                        Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
               - Sid: OwnLogGroup
                 Effect: Allow
                 Action:
@@ -379,8 +396,11 @@ Resources:
                   - dynamodb:UpdateItem
                   - dynamodb:Query
                 Resource:
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+                  - Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
+                  - !Sub
+                    - "${StateTableArn}/index/status-index"
+                    - StateTableArn:
+                        Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
               - Sid: ApprovalsTable
                 Effect: Allow
                 Action:
@@ -523,8 +543,11 @@ Resources:
                 Effect: Allow
                 Action: dynamodb:Query
                 Resource:
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
-                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+                  - Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
+                  - !Sub
+                    - "${StateTableArn}/index/status-index"
+                    - StateTableArn:
+                        Fn::ImportValue: !Sub "${FoundationStackName}-StateTableArn"
               - Sid: WriteCostsAndDashboard
                 Effect: Allow
                 Action: s3:PutObject
