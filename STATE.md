@@ -1,20 +1,20 @@
 # STATE.md — FinOps Framework FYP build
 
-Last updated: 2026-11-22 18:40 MYT (Step 1.18 complete: Pricing Calculator estimate recorded against the plan's cost table)
+Last updated: 2026-11-22 19:02 MYT (**Phase 1 complete. Milestone M1 passed.** End-of-phase update)
 Build spec: FYP Development Plan 6.0_Final. Intent: Investigation Report (TP071180).
 All values below come from console screens and command output pasted during the session, not from memory.
 
 ## Where we are
 
-- **Phase:** 1 — Environment, governance and IAM
-- **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv, cost allocation tags (Step 1.13, 2026-11-22), framework IAM roles (Step 1.14), least-privilege simulator test (Step 1.15), design document (Step 1.16, docs/design-document.md), deploy.sh (Step 1.17), Pricing Calculator estimate (Step 1.18)
+- **Phase:** 1 — Environment, governance and IAM: **complete, M1 passed 2026-11-22**. Next: Phase 2 — State store and core scanners (W4 to W7, 23 Nov to 20 Dec 2026)
+- **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv, cost allocation tags (Step 1.13, 2026-11-22), framework IAM roles (Step 1.14), least-privilege simulator test (Step 1.15), design document (Step 1.16, docs/design-document.md), deploy.sh (Step 1.17), Pricing Calculator estimate (Step 1.18), M1 exit check (Step 1.19)
 - **Foundation:** Phase 1 resources deployed (parts 1-3, 2026-11-20)
 - **Framework:** Phase 1 IAM roles deployed (Step 1.14, 2026-11-22, SafetyProfile=LAB, EnableSlack=false)
-- **Not started:** M1 exit check (two console checks left)
+- **Not started:** Phase 2 (finops-resource-state table, finops-common layer, five scanners, unit tests)
 
 ## Exact next step
 
-**Step 1.19 (M1 exit check):** console checks still open: (1) Budgets → finops-dev-monthly shows its 4 alerts with recipient chaimx94666@gmail.com; (2) Cost Anomaly Detection → Default-Services-Monitor shows Active and finops-anomaly-sub points at it. Then a final pass over every M1 row and the end-of-Phase-1 STATE.md update. Phase 2 starts 2026-11-23 (W4); decide the finops-resource-state key (open issue 4) first.
+**Phase 2, Step 2.1 (from 2026-11-23):** decide the finops-resource-state key before anything is built (open issue 4: resource_arn alone loses the second finding when one resource has two waste types, e.g. S1 idle + untagged). Options to compare: sort key waste_type, or a composite partition key. Then add the table and its GSI status-index to foundation.yaml with an export, switch the state-table ARNs in template.yaml to Fn::ImportValue (first part of closing D4), and record the key decision as a deviation if it changes the plan.
 To re-run the matrix later: `sam deploy --config-env framework --parameter-overrides FoundationStackName=finops-foundation SafetyProfile=<LAB|PRODUCTION> EnableSlack=true`, then `python scripts/iam_matrix.py --expect-profile <LAB|PRODUCTION>`, then `sam deploy --config-env framework` to restore the samconfig values.
 Design document note: required-tags scope is EC2 instance, EBS volume and RDS instance, because REQUIRED_TAGS does not support AWS::EC2::EIP.
 
@@ -52,11 +52,11 @@ Design document note: required-tags scope is EC2 instance, EBS volume and RDS in
 | --- | --- |
 | Cost Explorer | Enabled 2026-11-09 about 21:27 MYT. Data viewable, showing $0.00 (checked 2026-11-20) |
 | Cost allocation tags (Project, CostCenter) | Active. Activated in the console 2026-11-22 07:40:19 UTC (15:40 MYT); `aws ce list-cost-allocation-tags --tag-keys Project CostCenter --region us-east-1` shows Status Active for both. Backfill from 2026-11-01T00:00:00Z requested 07:42:38 UTC, SUCCEEDED 07:47:57 UTC (`list-cost-allocation-tag-backfill-history`). Cost Explorer refreshes once every 24 hours, so tag grouping may appear from 2026-11-23. Other user-defined keys listed and left Inactive on purpose (not in the plan): ManagedStackSource, Name, finops-managed, finops-test. Next backfill allowed no earlier than 2026-11-23 15:42 MYT |
-| Anomaly monitor (existing, AWS-created) | Default-Services-Monitor, type DIMENSIONAL (AWS services), arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6. Checked from the CLI via us-east-1 |
+| Anomaly monitor (existing, AWS-created) | Default-Services-Monitor, type DIMENSIONAL (AWS services, all services), managed by AWS, created 2026-11-09, arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6. LastEvaluatedDate 2026-11-22T05:24:06Z (CLI). Console 2026-11-22: 0 anomalies MTD, total spend MTD $0.04, 2 alert subscriptions. The console shows no status field (D6) |
 | Anomaly subscription (existing, AWS-created) | Default-Services-Subscription, email chaimx94666@gmail.com. Left unchanged |
 | Compute Optimizer | Opted in, this account only, status Active. Enhanced infrastructure metrics off. Organizations trusted access not enabled, so the org-level account table shows "Cannot get accounts" (expected) |
 | Lambda Concurrent executions (ap-southeast-1) | Increase approved, case closed. Applied value 1000 (reported 2026-11-20) |
-| AWS Budget finops-dev-monthly | Created by finops-foundation 2026-11-20 (see Deployed resources) |
+| AWS Budget finops-dev-monthly | Created by finops-foundation 2026-11-20 (see Deployed resources). Recipient email verified 2026-11-22 (D5) |
 
 ## Local toolchain (Windows 11)
 
@@ -87,9 +87,9 @@ Design document note: required-tags scope is EC2 instance, EBS volume and RDS in
 | Item | Value |
 | --- | --- |
 | Path | C:\Users\Maxcm\finops-framework |
-| Branch / last commit | main / a0054a4 "Step 1.17: deploy.sh (foundation then framework, no deletes, secret check)". Before it: 4ecda98 (Step 1.16), 33abb8d (Step 1.15), ae7c2a6 (Step 1.14), d78cdeb (Step 1.13), ebd836f (Foundation part 3, D3) |
+| Branch / last commit | main / c99fd57 "Step 1.18: Pricing Calculator estimate, 16.93/month, project 18.56-21.56 vs plan 20-25". Before it: 8c5cbb8 (STATE after 1.17), a0054a4 (Step 1.17), 4ecda98 (Step 1.16), 33abb8d (Step 1.15), ae7c2a6 (Step 1.14), d78cdeb (Step 1.13), ebd836f (Foundation part 3, D3) |
 | Folders | src/, layers/common/, tests/, scenarios/, docs/ (design-document.md), docs/evidence/ (IAM matrix results, price snapshot), scripts/ (iam_matrix.py, price_snapshot.py; not in the plan's repo list, holds live-AWS scripts so tests/ stays pytest+moto only) |
-| Tracked files | .gitignore, .gitattributes, requirements-dev.txt, STATE.md, foundation.yaml, samconfig.toml, template.yaml (ae7c2a6), scripts/iam_matrix.py and the four docs/evidence/iam-matrix-* files (33abb8d), docs/design-document.md, scripts/price_snapshot.py, docs/evidence/price-snapshot-20261122.json (4ecda98), deploy.sh mode 100755 (a0054a4) |
+| Tracked files | .gitignore, .gitattributes, requirements-dev.txt, STATE.md, foundation.yaml, samconfig.toml, template.yaml (ae7c2a6), scripts/iam_matrix.py and the four docs/evidence/iam-matrix-* files (33abb8d), docs/design-document.md, scripts/price_snapshot.py, docs/evidence/price-snapshot-20261122.json (4ecda98), deploy.sh mode 100755 (a0054a4), docs/evidence/pricing-calculator-20261122.pdf (c99fd57) |
 | Remote | None (optional private GitHub repo not decided) |
 
 ## Deployed resources
@@ -101,11 +101,12 @@ Design document note: required-tags scope is EC2 instance, EBS volume and RDS in
 | DynamoDB tables | None |
 | SNS topics | finops-alerts: arn:aws:sns:ap-southeast-1:048792022733:finops-alerts. Email subscription arn:aws:sns:ap-southeast-1:048792022733:finops-alerts:12683cab-5c29-4d85-8976-ebda2ba3e56e to chaimx94666@gmail.com, confirmed through the CLI on 2026-11-20 (PendingConfirmation false, ConfirmationWasAuthenticated true). finops-anomaly-raw: arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw (no encryption, costalerts.amazonaws.com may publish) |
 | Anomaly subscription | finops-anomaly-sub: arn:aws:ce::048792022733:anomalysubscription/199fb584-9689-450f-ba1b-3399cc7942bc. IMMEDIATE, at least $1 impact, monitor 9d0358a0-..., SNS subscriber CONFIRMED |
-| Budget | finops-dev-monthly: $10/month, IncludeCredit false, emails to AlertEmail at 50/80/100% actual and 100% forecast |
+| Budget | finops-dev-monthly: $10/month (start 2026-11-01, monthly, cost budget), IncludeCredit false, 4 notifications (ACTUAL > 50, 80, 100 %, FORECASTED > 100 %), all NotificationState OK on 2026-11-22. Subscriber EMAIL chaimx94666@gmail.com (describe-subscribers-for-notification). Email verification 1/1 Verified 2026-11-22 (D5). Spend MTD $0.04 (0.44 %) |
 | S3 buckets | finops-audit-048792022733-ap-southeast-1 (arn:aws:s3:::finops-audit-048792022733-ap-southeast-1): Retain, Block Public Access all on, SSE-S3 AES256, versioning Enabled, BucketOwnerEnforced. Policy: CloudTrail write to cloudtrail/ (trail/finops-trail only), Config write to config/ (this account only), explicit deny on DeleteObject/DeleteObjectVersion under remediation-audit/* (ProtectAuditRecords=true). Deny tested 2026-11-20: chai-admin delete got AccessDenied "explicit deny in a resource-based policy". Test object kept on purpose: remediation-audit/_protection-test/protection-test.txt. Also aws-sam-cli-managed-default-samclisourcebucket-zwovxlnz89o7 (SAM artifacts only) |
 | CloudTrail | finops-trail: arn:aws:cloudtrail:ap-southeast-1:048792022733:trail/finops-trail. Multi-region, management events (All), global service events, log file validation on, prefix cloudtrail/. Pre-check showed no other trail. IsLogging true, first delivery 2026-11-20 16:12 MYT, no delivery error, files for ap-southeast-1 and us-east-1 |
 | Secrets | finops/approval-signing-key: arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix (64 alphanumeric characters, Retain) |
-| Stack exports | finops-foundation-AlertsTopicArn, finops-foundation-AnomalyRawTopicArn, finops-foundation-SigningKeySecretArn, finops-foundation-AuditBucketName, finops-foundation-AuditBucketArn |
+| Stack exports | finops-foundation-AlertsTopicArn, finops-foundation-AnomalyRawTopicArn, finops-foundation-SigningKeySecretArn, finops-foundation-AuditBucketName, finops-foundation-AuditBucketArn. finops-framework has no exports |
+| Foundation outputs (describe-stacks 2026-11-22, status UPDATE_COMPLETE, last updated 2026-11-20T12:03:03Z) | AnomalyMonitorArn arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6; AlertsTopicArn arn:aws:sns:ap-southeast-1:048792022733:finops-alerts; AuditBucketName finops-audit-048792022733-ap-southeast-1; AuditBucketArn arn:aws:s3:::finops-audit-048792022733-ap-southeast-1; SigningKeySecretArn arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix; AnomalyRawTopicArn arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw; AnomalySubscriptionArn arn:aws:ce::048792022733:anomalysubscription/199fb584-9689-450f-ba1b-3399cc7942bc; TrailArn arn:aws:cloudtrail:ap-southeast-1:048792022733:trail/finops-trail |
 | AWS Config | Recorder `default` (role AWSServiceRoleForConfig, D3): recording true, last status SUCCESS, CONTINUOUS, resource types AWS::EC2::Instance, AWS::EC2::Volume, AWS::EC2::EIP, AWS::RDS::DBInstance, global types off. Delivery channel `default` to finops-audit-048792022733-ap-southeast-1, prefix config. Rules (all ACTIVE): ec2-volume-inuse-check (EC2_VOLUME_INUSE_CHECK, Volume), eip-attached (EIP_ATTACHED, EIP), required-tags (REQUIRED_TAGS, tag1Key CostCenter, Instance/Volume/RDS) |
 | Schedules | None |
 
@@ -133,9 +134,9 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 
 | Check | Status |
 | --- | --- |
-| Budget exists with alert recipients set | finops-dev-monthly created 2026-11-20. Recipient check in the console (Step 1.19) |
-| Every SNS email subscription confirmed through the CLI, with ConfirmationWasAuthenticated=true | finops-alerts: passed 2026-11-20. finops-approvals (Phase 3): pending |
-| Anomaly monitor Active, and the subscription points at the right monitor | Subscription finops-anomaly-sub points at monitor 9d0358a0-... (checked 2026-11-20). Confirm Active status in the console at M1 |
+| Budget exists with alert recipients set | **Passed 2026-11-22.** describe-budget: 10.0 USD, IncludeCredit false, MONTHLY. 4 notifications (ACTUAL 50/80/100, FORECASTED 100), subscriber EMAIL chaimx94666@gmail.com. Console: 4 alerts, recipient Pending at first, verified through Resend verification and the emailed link while signed in as chai-admin, now 1/1 Verified (D5) |
+| Every SNS email subscription confirmed through the CLI, with ConfirmationWasAuthenticated=true | **Passed 2026-11-22.** finops-alerts is the only email subscription in Phase 1: re-checked 2026-11-22, PendingConfirmation false, ConfirmationWasAuthenticated true, endpoint chaimx94666@gmail.com. finops-approvals is created in Phase 3 and checked under M3 |
+| Anomaly monitor Active, and the subscription points at the right monitor | **Passed 2026-11-22 (evidence per D6).** get-anomaly-subscriptions: finops-anomaly-sub → monitor 9d0358a0-..., IMMEDIATE, SNS subscriber finops-anomaly-raw CONFIRMED. Console subscription page: Individual alerts, $1.00, attached monitor Default-Services-Monitor (AWS services, all services). Monitor running: LastEvaluatedDate 2026-11-22T05:24:06Z, monitor page shows spend MTD $0.04 and 0 anomalies. The console has no Active/status field |
 | Config rules returning evaluations | **Passed 2026-11-20.** Rules ACTIVE. Recording proven: test volume vol-04fab5337b863f766 created 20:05:58, ResourceDiscovered 20:06:55, deleted by chai-admin 20:19:44 (CloudTrail), ResourceDeleted 20:21:19. Deleted before rule results were read. Retest passed 2026-11-20: vol-0a5be94368a974014 (gp3 1 GiB, no CostCenter tag) reported NON_COMPLIANT by ec2-volume-inuse-check and required-tags at 21:02:40; volume deleted afterwards (describe-volumes returns InvalidVolume.NotFound) |
 | CloudTrail log files landing in the audit bucket | Passed 2026-11-20 (ap-southeast-1 and us-east-1 .json.gz files under cloudtrail/AWSLogs/048792022733/CloudTrail/) |
 | Signing-key secret exists with a generated value | Passed 2026-11-20 (created by GenerateSecretString; describe-secret confirms it exists) |
@@ -152,6 +153,8 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 | D2 | Project and CostCenter cost allocation tags activated after the first foundation deploy, not on day 1 | AWS lists a tag key for activation only after it is applied to a resource (up to 24 hours), so a new untagged account has nothing to activate | Activate within about 24 hours of the first foundation deploy, then backfill to the start of the month. No tagged cost history lost. **Closed 2026-11-22:** activated and backfilled from 2026-11-01 (SUCCEEDED) | 2026-11-09 |
 | D3 | AWSServiceRoleForConfig not managed by finops-foundation; the recorder references it by ARN | First part 3 deploy (2026-11-20 19:23) failed: the delivery channel depended on the recorder, but CloudFormation counts a recorder as created only once it records, which needs a channel (deadlock, NotStabilized after ~30 min). Rollback kept the role (DeletionPolicy Retain), so creating it again would fail with "role name has been taken" | None on behaviour. Template fixed: no channel-to-recorder dependency; rules depend on both. Service-linked role is account-wide, so the us-east-1 test deploy also uses it. Retry deployed cleanly 2026-11-20 20:03 | 2026-11-20 |
 | D4 (temporary, open) | template.yaml references resources that later phases create by ARNs built from the plan's fixed names (!Sub), not Fn::ImportValue: finops-resource-state table and status-index, finops-reports-048792022733-ap-southeast-1 bucket, finops-approvals topic, finops/slack-webhook secret (foundation); finops-approvals table, finops-remediator function, /aws/lambda/finops-* log groups (framework) | Plan says the framework reads foundation outputs through Fn::ImportValue, but those exports don't exist until Phases 2-4, and importing a missing export fails the deploy. IAM accepts policies naming resources that don't exist yet, so the M1 simulator matrix can still run now | Existing resources (finops-alerts, signing key, audit bucket) already use Fn::ImportValue. Each !Sub ARN switches to Fn::ImportValue (foundation) or !GetAtt (framework) in the phase that creates the resource. Closes when no !Sub-built ARN remains | 2026-11-22 (Option A) |
+| D5 | Budget recipient email verified through the console link (Resend verification, then the emailed link while signed in as chai-admin) | AWS Budgets has required verification for recipients added from 2026-09-30, after the plan was written. Unverified recipients get no budget alerts. Not an SNS subscription, so the plan's CLI-only confirmation rule doesn't apply, and the link only works for a user signed in to this account | Budget alerts now delivered. Any new budget recipient (or a new account) needs the same one-time verification; deploy.sh can't do it | 2026-11-22 |
+| D6 | M1 "anomaly monitor shows Active" checked with other evidence | The Cost Anomaly Detection console no longer shows a status field for monitors (list or details page), and the API has none | Evidence used instead: LastEvaluatedDate today (CLI), month-to-date spend shown on the monitor page, subscription attached. No effect on the build | 2026-11-22 |
 
 ## Open issues
 
@@ -160,7 +163,9 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 3. Within-spec IAM choices made in Step 1.14 (for the design document's IAM matrix): every scanner has ec2:DescribeRegions for the region loop; cloudwatch:GetMetricData only on the EC2 and RDS scanners; no logs:CreateLogGroup on any role, because the framework creates each log group with 30-day retention.
 4. **Open design point, decide before Phase 2 creates finops-resource-state:** with resource_arn as the only key, one resource holds one record and one waste_type. S1 and S4 each have two findings (idle and untagged), and Phase 5 scores pairs separately, so the second scanner's PutItem fails attribute_not_exists and that finding is lost. Likely fix: add sort key waste_type. Needs a decision and a deviation number if the key changes. Not changed yet (design document Section 5.1).
 5. Price table follow-ups for Phase 2: re-check RDS backup storage (0.095) with an engine filter; instance types outside the table get an "unknown" estimate (design choice in Section 10, not in the plan); gp3 above baseline IOPS/throughput is under-costed.
-7. Check AWS Config's real monthly cost in Cost Explorer once December 2026 data exists; the calculator assumption (0.61/month) is above the plan's 1 to 2 USD project figure.
 6. deploy.sh additions still due: SLACK_WEBHOOK_URL handling with the SlackWebhookUrl parameter (W11), region and test-deployment overrides for the us-east-1 clean-deploy test (Phase 4). Templates are validated without --lint, because cfn-lint gives a false-positive W1030 on foundation.yaml (empty ExistingMonitorArn default).
+7. Check AWS Config's real monthly cost in Cost Explorer once December 2026 data exists; the calculator assumption (0.61/month) is above the plan's 1 to 2 USD project figure.
+
+8. AWS Billing and Cost Management notifications move to AWS User Notifications from September 2026 with new sender addresses. If budget or anomaly emails stop arriving, check Gmail filters for the new senders.
 
 Closed: Lambda quota approved (1000); Cost Explorer data ready; AlertEmail/ApproverEmail decided.
