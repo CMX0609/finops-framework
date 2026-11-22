@@ -315,6 +315,39 @@ Cost formulas, fixed now so every component computes the same way:
 | Saving from releasing an Elastic IP | the public IPv4 charge. Every public IPv4 address bills hourly whether in use or idle, since February 2024 |
 | Saving from snapshot-and-delete of RDS | instance hours plus storage, minus the final snapshot |
 
+### 10.1 Pricing Calculator check (M1)
+
+The plan's cost table was checked in the public AWS Pricing Calculator on 2026-11-22, Region Asia Pacific (Singapore). Evidence: docs/evidence/pricing-calculator-20261122.pdf (holds the share link). Share link: https://calculator.aws/#/estimate?id=5a8eda171678586bf3961be04fecdbe1a2a54f17 (valid one year from creation, so the PDF is the lasting copy).
+
+The calculator works in months, so framework services (A lines) are entered at a normal monthly rate and test resources (B lines) are entered as the whole project's usage in one month. Free-tier services (Lambda, DynamoDB, SNS, S3, EventBridge, one CloudTrail trail) are left out because the calculator doesn't apply the free tier. The build runs 16 weeks, about 3.68 months.
+
+| # | Calculator line | Calculator monthly (USD) | Project total (USD) | Plan line (USD) | Check |
+| --- | --- | --- | --- | --- | --- |
+| A1 | Secrets Manager, 2 secrets, 1,000 API calls | 0.81 | 2.20 (5.5 secret-months: signing key about 4 months, Slack about 1.5) | 2.20 | Matches |
+| A2 | AWS Config, 100 continuous CIs, 300 rule evaluations | 0.61 | 2.25 (× 3.68 months) | 1 to 2 | About 12% above the top of the plan's range. CI and evaluation counts are assumptions, checked against real Config spend in Cost Explorer once a full month exists |
+| B1 | EC2 t3.micro × 2, 150 h each | 3.96 | 3.96 | 4 | Matches |
+| B2 | EC2 t3.micro × 2, 56 h (Compute Optimizer long run) | 1.48 | 1.48 (root volumes counted in B5) | about 1.70 | Matches |
+| B3 | EC2 c5d.large, 1 h (S8d) | 0.11 | 0.11 | under 0.50 | Matches |
+| B4 | EC2 m5.large, 24 h (S9) | 2.88 | 2.88 | 3 | Matches |
+| B5 | EBS gp3 20 GB-months (test volumes, roots, snapshots) | 1.92 | 1.92 | 2 | Matches |
+| B6 | RDS PostgreSQL db.t4g.micro, 96 h, gp2 20 GB | 5.16 | 2.76 (instance 2.40 + storage 20 GB for 96 h, 0.36) | 4 | Under the plan. The calculator charges a full month of storage (2.76), which a 96-hour test never pays |
+| | **Calculator total** | **16.93 per month** | | | |
+
+Worked from the price table, not the calculator: public IPv4 for about 100 hours (0.50), about 50 Cost Explorer API calls at 0.01 each (0.50).
+
+Each of these stays under the plan's ceiling, about 3.00 in all: CloudWatch metric reads, RDS final snapshots, the Route 53 test zone, the us-east-1 clean-deploy test and the free-tier framework services.
+
+| Result | USD |
+| --- | --- |
+| Calculator-backed and price-table items | 18.56 |
+| With every remaining item at its plan ceiling | 21.56 |
+| Plan estimate | about 20 to 25 |
+| Starting credit | 100 |
+
+The estimate lands at or just under the bottom of the plan's range and about a fifth of the credit, as the plan expected. The one line above its plan figure is AWS Config, and the gap is small enough that the plan's guardrail (finops-dev-monthly at 10 USD a month) catches it long before it matters.
+
+A first entry of B6 came out at 49.69 USD a month because the calculator added a charge the configuration summary didn't show. It was corrected to 5.16 before export.
+
 ---
 
 ## 11. Future work noted in the design

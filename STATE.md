@@ -1,20 +1,20 @@
 # STATE.md — FinOps Framework FYP build
 
-Last updated: 2026-11-22 17:42 MYT (Step 1.17 complete: deploy.sh committed and proven from a clean checkout)
+Last updated: 2026-11-22 18:40 MYT (Step 1.18 complete: Pricing Calculator estimate recorded against the plan's cost table)
 Build spec: FYP Development Plan 6.0_Final. Intent: Investigation Report (TP071180).
 All values below come from console screens and command output pasted during the session, not from memory.
 
 ## Where we are
 
 - **Phase:** 1 — Environment, governance and IAM
-- **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv, cost allocation tags (Step 1.13, 2026-11-22), framework IAM roles (Step 1.14), least-privilege simulator test (Step 1.15), design document (Step 1.16, docs/design-document.md), deploy.sh (Step 1.17)
+- **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv, cost allocation tags (Step 1.13, 2026-11-22), framework IAM roles (Step 1.14), least-privilege simulator test (Step 1.15), design document (Step 1.16, docs/design-document.md), deploy.sh (Step 1.17), Pricing Calculator estimate (Step 1.18)
 - **Foundation:** Phase 1 resources deployed (parts 1-3, 2026-11-20)
 - **Framework:** Phase 1 IAM roles deployed (Step 1.14, 2026-11-22, SafetyProfile=LAB, EnableSlack=false)
-- **Not started:** Pricing Calculator estimate, then the M1 exit check
+- **Not started:** M1 exit check (two console checks left)
 
 ## Exact next step
 
-**Step 1.18:** AWS Pricing Calculator estimate (ap-southeast-1) for the plan's cost table items, saved with its share link and recorded against the plan's figures (about 20 to 25 USD over 16 weeks). Then the M1 exit check: budget recipients, anomaly monitor Active in the console, and a final pass over every M1 row.
+**Step 1.19 (M1 exit check):** console checks still open: (1) Budgets → finops-dev-monthly shows its 4 alerts with recipient chaimx94666@gmail.com; (2) Cost Anomaly Detection → Default-Services-Monitor shows Active and finops-anomaly-sub points at it. Then a final pass over every M1 row and the end-of-Phase-1 STATE.md update. Phase 2 starts 2026-11-23 (W4); decide the finops-resource-state key (open issue 4) first.
 To re-run the matrix later: `sam deploy --config-env framework --parameter-overrides FoundationStackName=finops-foundation SafetyProfile=<LAB|PRODUCTION> EnableSlack=true`, then `python scripts/iam_matrix.py --expect-profile <LAB|PRODUCTION>`, then `sam deploy --config-env framework` to restore the samconfig values.
 Design document note: required-tags scope is EC2 instance, EBS volume and RDS instance, because REQUIRED_TAGS does not support AWS::EC2::EIP.
 
@@ -133,7 +133,7 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 
 | Check | Status |
 | --- | --- |
-| Budget exists with alert recipients set | finops-dev-monthly created 2026-11-20. Recipient check at M1 |
+| Budget exists with alert recipients set | finops-dev-monthly created 2026-11-20. Recipient check in the console (Step 1.19) |
 | Every SNS email subscription confirmed through the CLI, with ConfirmationWasAuthenticated=true | finops-alerts: passed 2026-11-20. finops-approvals (Phase 3): pending |
 | Anomaly monitor Active, and the subscription points at the right monitor | Subscription finops-anomaly-sub points at monitor 9d0358a0-... (checked 2026-11-20). Confirm Active status in the console at M1 |
 | Config rules returning evaluations | **Passed 2026-11-20.** Rules ACTIVE. Recording proven: test volume vol-04fab5337b863f766 created 20:05:58, ResourceDiscovered 20:06:55, deleted by chai-admin 20:19:44 (CloudTrail), ResourceDeleted 20:21:19. Deleted before rule results were read. Retest passed 2026-11-20: vol-0a5be94368a974014 (gp3 1 GiB, no CostCenter tag) reported NON_COMPLIANT by ec2-volume-inuse-check and required-tags at 21:02:40; volume deleted afterwards (describe-volumes returns InvalidVolume.NotFound) |
@@ -142,7 +142,7 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 | Least-privilege simulator matrix passes under LAB and PRODUCTION | **Passed 2026-11-22.** scripts/iam_matrix.py (SimulatePrincipalPolicy, 280 cases over all 10 roles incl. SlackNotifier). LAB 16:48 MYT: 280 passed, 0 failed, 0 skipped (105 allowed, 167 implicitDeny, 8 explicitDeny). PRODUCTION 16:58 MYT: 280 passed, 0 failed, 0 skipped. Only rows 164-167 differ (remediator DeleteVolume ap-southeast-1 and us-east-1, ReleaseAddress, DeleteDBInstance on finops-test=true: allowed under LAB, implicitDeny under PRODUCTION). finops-exclude=true writes explicitDeny under both. get-role-policy under PRODUCTION showed no DestructiveBySafetyProfile Sid, DenyWritesOnExcluded present. Evidence: docs/evidence/iam-matrix-LAB-20261122-1648.md/.csv and iam-matrix-PRODUCTION-20261122-1658.md/.csv. Report note: "missing context" on deny rows means the tag was not supplied, i.e. the untagged case being tested |
 | Design document committed (including the transition table and the conditional-write rule) | **Passed 2026-11-22** (commit 4ecda98, docs/design-document.md): versions incl. SAM CLI 1.171.0, parameters, tags, thresholds with rationale, detection rules, scanner results, key schemas, conditional-write rule, full transition table, mode table, IAM matrix with 280/280 results, static price table dated 2026-11-22, cost formulas, future work, D1-D4 |
 | ./deploy.sh succeeds from a clean checkout, and samconfig.toml holds no secrets | **Passed 2026-11-22.** Fresh `git clone` to C:\Users\Maxcm\finops-clean-test (Git Bash), `./deploy.sh`: session check OK (chai-admin), "No secret values found.", foundation.yaml valid, template.yaml valid SAM template, "No changes to deploy" for finops-foundation and finops-framework, both UPDATE_COMPLETE, SafetyProfile LAB, all finops-alerts subscriptions confirmed, Done. Clone removed afterwards |
-| Pricing Calculator estimate recorded against the cost table | Pending |
+| Pricing Calculator estimate recorded against the cost table | **Passed 2026-11-22.** Public calculator, Asia Pacific (Singapore): A1 Secrets 0.81, A2 Config 0.61, B1 EC2 t3.micro x2 150 h 3.96, B2 long run 1.48, B3 c5d.large 1 h 0.11, B4 m5.large 24 h 2.88, B5 EBS gp3 20 GB 1.92, B6 RDS db.t4g.micro 96 h 5.16; total 16.93 per month. Project total 18.56 USD, 21.56 with every remaining item at its plan ceiling, against the plan's 20 to 25. Only A2 Config is above its plan line (2.25 vs 1 to 2). First B6 entry showed 49.69 (hidden extra charge), corrected to 5.16 before export. Evidence: docs/evidence/pricing-calculator-20261122.pdf, share link https://calculator.aws/#/estimate?id=5a8eda171678586bf3961be04fecdbe1a2a54f17 (valid one year), design document Section 10.1 |
 
 ## Deviations from Plan 6.0_Final
 
@@ -159,7 +159,8 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 2. AWS console UI was refreshed around 2026-11-12 (new navigation bar; Amazon Q in the console renamed "AWS assistant" on 2026-11-05). No effect on the templates or CLI steps. Console paths in instructions may need adjusting from screenshots.
 3. Within-spec IAM choices made in Step 1.14 (for the design document's IAM matrix): every scanner has ec2:DescribeRegions for the region loop; cloudwatch:GetMetricData only on the EC2 and RDS scanners; no logs:CreateLogGroup on any role, because the framework creates each log group with 30-day retention.
 4. **Open design point, decide before Phase 2 creates finops-resource-state:** with resource_arn as the only key, one resource holds one record and one waste_type. S1 and S4 each have two findings (idle and untagged), and Phase 5 scores pairs separately, so the second scanner's PutItem fails attribute_not_exists and that finding is lost. Likely fix: add sort key waste_type. Needs a decision and a deviation number if the key changes. Not changed yet (design document Section 5.1).
-6. deploy.sh additions still due: SLACK_WEBHOOK_URL handling with the SlackWebhookUrl parameter (W11), region and test-deployment overrides for the us-east-1 clean-deploy test (Phase 4). Templates are validated without --lint, because cfn-lint gives a false-positive W1030 on foundation.yaml (empty ExistingMonitorArn default).
 5. Price table follow-ups for Phase 2: re-check RDS backup storage (0.095) with an engine filter; instance types outside the table get an "unknown" estimate (design choice in Section 10, not in the plan); gp3 above baseline IOPS/throughput is under-costed.
+7. Check AWS Config's real monthly cost in Cost Explorer once December 2026 data exists; the calculator assumption (0.61/month) is above the plan's 1 to 2 USD project figure.
+6. deploy.sh additions still due: SLACK_WEBHOOK_URL handling with the SlackWebhookUrl parameter (W11), region and test-deployment overrides for the us-east-1 clean-deploy test (Phase 4). Templates are validated without --lint, because cfn-lint gives a false-positive W1030 on foundation.yaml (empty ExistingMonitorArn default).
 
 Closed: Lambda quota approved (1000); Cost Explorer data ready; AlertEmail/ApproverEmail decided.
