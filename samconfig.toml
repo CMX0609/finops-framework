@@ -15,3 +15,19 @@ confirm_changeset = true
 fail_on_empty_changeset = false
 parameter_overrides = "AlertEmail=\"chaimx94666@gmail.com\" CreateAccountWide=\"true\" CreateAnomalyMonitor=\"false\" ExistingMonitorArn=\"arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6\" ProtectAuditRecords=\"true\" CreateConfigRecorder=\"true\""
 tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""
+
+# ---------------------------------------------------------------
+# finops-framework (safe to delete and redeploy)
+# sam deploy --config-env framework
+# Reads finops-foundation exports through Fn::ImportValue.
+# ---------------------------------------------------------------
+[framework.deploy.parameters]
+stack_name = "finops-framework"
+template_file = "template.yaml"
+region = "ap-southeast-1"
+resolve_s3 = true
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+fail_on_empty_changeset = false
+parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"false\""
+tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""

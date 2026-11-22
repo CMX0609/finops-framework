@@ -1,6 +1,6 @@
 # STATE.md — FinOps Framework FYP build
 
-Last updated: 2026-11-22 15:48 MYT (Step 1.13 complete: Project and CostCenter cost allocation tags activated and backfilled from 2026-11-01)
+Last updated: 2026-11-22 16:31 MYT (Step 1.14 complete: finops-framework deployed with 9 IAM roles under SafetyProfile=LAB)
 Build spec: FYP Development Plan 6.0_Final. Intent: Investigation Report (TP071180).
 All values below come from console screens and command output pasted during the session, not from memory.
 
@@ -9,11 +9,12 @@ All values below come from console screens and command output pasted during the 
 - **Phase:** 1 — Environment, governance and IAM
 - **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv, cost allocation tags (Step 1.13, 2026-11-22)
 - **Foundation:** Phase 1 resources deployed (parts 1-3, 2026-11-20)
-- **Not started:** framework stack (IAM roles), design document, least-privilege test, deploy.sh, Pricing Calculator estimate
+- **Framework:** Phase 1 IAM roles deployed (Step 1.14, 2026-11-22, SafetyProfile=LAB, EnableSlack=false)
+- **Not started:** least-privilege simulator test, design document, deploy.sh, Pricing Calculator estimate
 
 ## Exact next step
 
-**Step 1.14:** start `template.yaml` (finops-framework stack) with one IAM role per function, role names as stack outputs.
+**Step 1.15:** least-privilege test. Run every role through `aws iam simulate-principal-policy` with must-allow and must-deny lists, passing tag cases with `--context-entries`. Run under SafetyProfile=LAB (deployed now), then redeploy with PRODUCTION and run again. Include one deploy with EnableSlack=true so the Slack notifier role is tested too. Both results tables go into the final report (Objective 1).
 Design document note: required-tags scope is EC2 instance, EBS volume and RDS instance, because REQUIRED_TAGS does not support AWS::EC2::EIP.
 
 ## Account
@@ -41,7 +42,7 @@ Design document note: required-tags scope is EC2 instance, EBS volume and RDS in
 | Permission set | AdministratorAccess (predefined), session duration 4 hours, assigned to 048792022733 |
 | Resulting IAM role | AWSReservedSSO_AdministratorAccess_46e0c01e6dfc98ad (created by Identity Center) |
 | IAM user/role access to Billing | Activated by root on 2026-11-09 |
-| Framework IAM roles | None yet. They will be created by finops-framework |
+| Framework IAM roles | 9 roles created by finops-framework 2026-11-22, each trusting lambda.amazonaws.com only (checked on ScannerEc2Role with get-role). Stack tags Project, finops-managed, CostCenter propagated (list-role-tags). Names: finops-framework-ScannerEc2Role-qGF3aZnoGUzu, finops-framework-ScannerEbsRole-xctIdqYUKDb2, finops-framework-ScannerEipRole-3Z5VQwdUDGHI, finops-framework-ScannerRdsRole-bqrysVuid5x7, finops-framework-ScannerTagsRole-mggWyJwq2QWp, finops-framework-RemediatorRole-cV3DXt3qPZh3, finops-framework-ApprovalHandlerRole-OJ7rUd9mbbTc, finops-framework-AnomalyProcessorRole-eIvbbhrx2TD9, finops-framework-ReporterRole-JMiq1jtGTiam. ARNs are arn:aws:iam::048792022733:role/<name>. SlackNotifierRole not created (EnableSlack=false) |
 | Service-linked roles | AWSServiceRoleForConfig (created 2026-11-20 by the failed part 3 deploy, kept by Retain, not managed by any stack; Deviation D3) |
 
 ## Billing and cost services
@@ -87,14 +88,14 @@ Design document note: required-tags scope is EC2 instance, EBS volume and RDS in
 | Path | C:\Users\Maxcm\finops-framework |
 | Branch / last commit | main / ebd836f "Foundation part 3: AWS Config recorder, delivery channel and managed rules (D3)" |
 | Folders | src/, layers/common/, tests/, scenarios/, docs/ (empty, so not yet tracked) |
-| Tracked files | .gitignore, .gitattributes, requirements-dev.txt, STATE.md, foundation.yaml, samconfig.toml |
+| Tracked files | .gitignore, .gitattributes, requirements-dev.txt, STATE.md, foundation.yaml, samconfig.toml. New and not yet confirmed committed: template.yaml; samconfig.toml changed (added [framework.deploy.parameters]) |
 | Remote | None (optional private GitHub repo not decided) |
 
 ## Deployed resources
 
 | Category | Status |
 | --- | --- |
-| CloudFormation stacks | finops-foundation (ap-southeast-1): part 1 CREATE_COMPLETE 2026-11-20 15:40 MYT, part 2 UPDATE_COMPLETE 2026-11-20 16:05 MYT, part 3 first attempt 2026-11-20 19:23 MYT rolled back (ConfigRecorder NotStabilized, see D3), part 3 retry UPDATE_COMPLETE 2026-11-20 20:03 MYT. aws-sam-cli-managed-default (SAM artifact bucket stack) |
+| CloudFormation stacks | finops-foundation (ap-southeast-1): part 1 CREATE_COMPLETE 2026-11-20 15:40 MYT, part 2 UPDATE_COMPLETE 2026-11-20 16:05 MYT, part 3 first attempt 2026-11-20 19:23 MYT rolled back (ConfigRecorder NotStabilized, see D3), part 3 retry UPDATE_COMPLETE 2026-11-20 20:03 MYT. finops-framework (ap-southeast-1): CREATE_COMPLETE 2026-11-22 (Step 1.14), 9 AWS::IAM::Role resources, 19 outputs (SafetyProfileDeployed=LAB plus Name and Arn per role), no exports. aws-sam-cli-managed-default (SAM artifact bucket stack) |
 | Lambda functions | None |
 | DynamoDB tables | None |
 | SNS topics | finops-alerts: arn:aws:sns:ap-southeast-1:048792022733:finops-alerts. Email subscription arn:aws:sns:ap-southeast-1:048792022733:finops-alerts:12683cab-5c29-4d85-8976-ebda2ba3e56e to chaimx94666@gmail.com, confirmed through the CLI on 2026-11-20 (PendingConfirmation false, ConfirmationWasAuthenticated true). finops-anomaly-raw: arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw (no encryption, costalerts.amazonaws.com may publish) |
@@ -109,7 +110,7 @@ Design document note: required-tags scope is EC2 instance, EBS volume and RDS in
 
 ## Parameter values
 
-Nothing is deployed yet. These are the values decided so far for the first deploy.
+Foundation values are deployed (finops-foundation). Framework values marked deployed are live in finops-framework; the rest are added with the Lambdas that use them.
 
 | Parameter | Value | Source |
 | --- | --- | --- |
@@ -121,6 +122,9 @@ Nothing is deployed yet. These are the values decided so far for the first deplo
 | AlertEmail | chaimx94666@gmail.com | User decision |
 | ApproverEmail | diona4800@gmail.com (parameter added in Phase 3 with the finops-approvals topic) | User decision |
 | Stack tags | Project=finops-framework, finops-managed=true, CostCenter=finops-framework (confirmed 2026-11-20) | samconfig.toml |
+| FoundationStackName | finops-foundation (deployed) | samconfig.toml [framework] |
+| SafetyProfile (deployed) | LAB | samconfig.toml [framework]. PRODUCTION redeploy needed for Step 1.15 |
+| EnableSlack (framework, deployed) | false | samconfig.toml [framework]. Set true once for the Step 1.15 Slack role test |
 | Thresholds (STANDARD) | CpuThreshold 5%, Ec2ObservationHours 168, RdsObservationHours 168, RdsRecheckHours 24, EbsGraceDays 14, EipGraceDays 7, RdsEscalateAfterStops 3 | Plan. Not deployed |
 
 ## Milestone M1 exit check
@@ -145,10 +149,13 @@ Nothing is deployed yet. These are the values decided so far for the first deplo
 | D1 | AWS Organizations created (management account only) | IAM Identity Center permission sets need an organization instance. An account instance doesn't support AWS account access | None on stack design. Compute Optimizer opted in for "this account only" | 2026-11-09 |
 | D2 | Project and CostCenter cost allocation tags activated after the first foundation deploy, not on day 1 | AWS lists a tag key for activation only after it is applied to a resource (up to 24 hours), so a new untagged account has nothing to activate | Activate within about 24 hours of the first foundation deploy, then backfill to the start of the month. No tagged cost history lost. **Closed 2026-11-22:** activated and backfilled from 2026-11-01 (SUCCEEDED) | 2026-11-09 |
 | D3 | AWSServiceRoleForConfig not managed by finops-foundation; the recorder references it by ARN | First part 3 deploy (2026-11-20 19:23) failed: the delivery channel depended on the recorder, but CloudFormation counts a recorder as created only once it records, which needs a channel (deadlock, NotStabilized after ~30 min). Rollback kept the role (DeletionPolicy Retain), so creating it again would fail with "role name has been taken" | None on behaviour. Template fixed: no channel-to-recorder dependency; rules depend on both. Service-linked role is account-wide, so the us-east-1 test deploy also uses it. Retry deployed cleanly 2026-11-20 20:03 | 2026-11-20 |
+| D4 (temporary, open) | template.yaml references resources that later phases create by ARNs built from the plan's fixed names (!Sub), not Fn::ImportValue: finops-resource-state table and status-index, finops-reports-048792022733-ap-southeast-1 bucket, finops-approvals topic, finops/slack-webhook secret (foundation); finops-approvals table, finops-remediator function, /aws/lambda/finops-* log groups (framework) | Plan says the framework reads foundation outputs through Fn::ImportValue, but those exports don't exist until Phases 2-4, and importing a missing export fails the deploy. IAM accepts policies naming resources that don't exist yet, so the M1 simulator matrix can still run now | Existing resources (finops-alerts, signing key, audit bucket) already use Fn::ImportValue. Each !Sub ARN switches to Fn::ImportValue (foundation) or !GetAtt (framework) in the phase that creates the resource. Closes when no !Sub-built ARN remains | 2026-11-22 (Option A) |
 
 ## Open issues
 
 1. If a Gmail address returns ConfirmationWasAuthenticated=false after CLI confirmation, the plan says to switch to an address the mail provider doesn't scan.
 2. AWS console UI was refreshed around 2026-11-12 (new navigation bar; Amazon Q in the console renamed "AWS assistant" on 2026-11-05). No effect on the templates or CLI steps. Console paths in instructions may need adjusting from screenshots.
+
+3. Within-spec IAM choices made in Step 1.14 (for the design document's IAM matrix): every scanner has ec2:DescribeRegions for the region loop; cloudwatch:GetMetricData only on the EC2 and RDS scanners; no logs:CreateLogGroup on any role, because the framework creates each log group with 30-day retention.
 
 Closed: Lambda quota approved (1000); Cost Explorer data ready; AlertEmail/ApproverEmail decided.

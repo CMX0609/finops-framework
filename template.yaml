@@ -1,0 +1,624 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  finops-framework: everything that runs (Plan 6.0_Final). Safe to delete and
+  redeploy. Phase 1 (Step 1.14): one IAM execution role per function, each
+  trusting lambda.amazonaws.com only. Lambdas, layer, schedules, approvals
+  table, function URL and alarms are added in Phases 2-4.
+
+# Deviation D4 (temporary): resources that later phases create are referenced
+# by ARNs built from the plan's fixed names (!Sub), because their foundation
+# exports do not exist yet and Fn::ImportValue on a missing export fails the
+# deploy. Each one switches to Fn::ImportValue (foundation) or !GetAtt
+# (this stack) in the phase that creates it. Resources that exist today are
+# already imported.
+
+Parameters:
+  FoundationStackName:
+    Type: String
+    Description: Name of the foundation stack whose exports this stack imports.
+    Default: finops-foundation
+  SafetyProfile:
+    Type: String
+    Description: >-
+      LAB (build default) allows delete/release only on finops-test=true
+      resources. PRODUCTION (R6) leaves delete/release out of the remediator
+      role entirely. FULL allows them on any resource not excluded.
+    AllowedValues: [LAB, PRODUCTION, FULL]
+    Default: LAB
+  EnableSlack:
+    Type: String
+    Description: true creates the Slack notifier role (and, from W11, its Lambda).
+    AllowedValues: ["true", "false"]
+    Default: "false"
+
+Conditions:
+  IsLab: !Equals [!Ref SafetyProfile, LAB]
+  IsProduction: !Equals [!Ref SafetyProfile, PRODUCTION]
+  SlackEnabled: !Equals [!Ref EnableSlack, "true"]
+
+Resources:
+  # =====================================================================
+  # Scanner roles (Phase 2 functions). Read-only on every resource. The
+  # only writes are to the state table and to the function's own log group.
+  # =====================================================================
+  ScannerEc2Role:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: finops-scanner-ec2 execution role (read-only detection)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: finops-scanner-ec2
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DescribeEc2
+                Effect: Allow
+                Action:
+                  - ec2:DescribeRegions
+                  - ec2:DescribeInstances
+                  - ec2:DescribeInstanceTypes
+                Resource: "*"
+              - Sid: ReadMetrics
+                Effect: Allow
+                Action: cloudwatch:GetMetricData
+                Resource: "*"
+              - Sid: StateTable
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:Query
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+              - Sid: OwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-scanner-ec2:*"
+
+  ScannerEbsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: finops-scanner-ebs execution role (read-only detection)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: finops-scanner-ebs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DescribeVolumes
+                Effect: Allow
+                Action:
+                  - ec2:DescribeRegions
+                  - ec2:DescribeVolumes
+                Resource: "*"
+              - Sid: ConfigEvidence
+                Effect: Allow
+                Action: config:GetComplianceDetailsByConfigRule
+                Resource: !Sub "arn:${AWS::Partition}:config:${AWS::Region}:${AWS::AccountId}:config-rule/*"
+              - Sid: StateTable
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:Query
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+              - Sid: OwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-scanner-ebs:*"
+
+  ScannerEipRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: finops-scanner-eip execution role (read-only detection)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: finops-scanner-eip
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DescribeAddresses
+                Effect: Allow
+                Action:
+                  - ec2:DescribeRegions
+                  - ec2:DescribeAddresses
+                Resource: "*"
+              - Sid: ListHostedZones
+                Effect: Allow
+                Action: route53:ListHostedZones
+                Resource: "*"
+              - Sid: ListRecordSets
+                Effect: Allow
+                Action: route53:ListResourceRecordSets
+                Resource: !Sub "arn:${AWS::Partition}:route53:::hostedzone/*"
+              - Sid: StateTable
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:Query
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+              - Sid: OwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-scanner-eip:*"
+
+  ScannerRdsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: finops-scanner-rds execution role (read-only detection)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: finops-scanner-rds
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DescribeRegions
+                Effect: Allow
+                Action: ec2:DescribeRegions
+                Resource: "*"
+              - Sid: DescribeDbInstances
+                Effect: Allow
+                Action: rds:DescribeDBInstances
+                Resource: "*"
+              - Sid: ReadMetrics
+                Effect: Allow
+                Action: cloudwatch:GetMetricData
+                Resource: "*"
+              - Sid: StateTable
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:Query
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+              - Sid: OwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-scanner-rds:*"
+
+  ScannerTagsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: finops-scanner-tags execution role (read-only detection, R8)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: finops-scanner-tags
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DescribeTaggedResources
+                Effect: Allow
+                Action:
+                  - ec2:DescribeRegions
+                  - ec2:DescribeInstances
+                  - ec2:DescribeVolumes
+                  - ec2:DescribeAddresses
+                  - rds:DescribeDBInstances
+                Resource: "*"
+              - Sid: StateTable
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:Query
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+              - Sid: OwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-scanner-tags:*"
+
+  # =====================================================================
+  # Remediator role (Phase 3). The only role with write actions on
+  # resources. Guards: explicit deny on finops-exclude=true, and
+  # SafetyProfile decides whether delete/release exist at all.
+  # =====================================================================
+  RemediatorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: finops-remediator execution role (SafetyProfile-dependent write actions)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: finops-remediator
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # ---------- Write actions (non-destructive) ----------
+              - Sid: StopEc2
+                Effect: Allow
+                Action: ec2:StopInstances
+                Resource: !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:instance/*"
+              - Sid: SnapshotEbs
+                Effect: Allow
+                Action: ec2:CreateSnapshot
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:volume/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:*::snapshot/*"
+              - Sid: TagEc2
+                Effect: Allow
+                Action: ec2:CreateTags
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:instance/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:volume/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:elastic-ip/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:*::snapshot/*"
+              - Sid: StopRds
+                Effect: Allow
+                Action: rds:StopDBInstance
+                Resource: !Sub "arn:${AWS::Partition}:rds:*:${AWS::AccountId}:db:*"
+              - Sid: SnapshotAndTagRds
+                Effect: Allow
+                Action:
+                  - rds:CreateDBSnapshot
+                  - rds:AddTagsToResource
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:rds:*:${AWS::AccountId}:db:*"
+                  - !Sub "arn:${AWS::Partition}:rds:*:${AWS::AccountId}:snapshot:*"
+              # ---------- Destructive actions, by SafetyProfile ----------
+              # PRODUCTION: statement removed, so delete/release are implicitly denied.
+              # LAB: only on resources tagged finops-test=true. FULL: no tag condition.
+              - !If
+                - IsProduction
+                - !Ref AWS::NoValue
+                - Sid: DestructiveBySafetyProfile
+                  Effect: Allow
+                  Action:
+                    - ec2:DeleteVolume
+                    - ec2:ReleaseAddress
+                    - rds:DeleteDBInstance
+                  Resource:
+                    - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:volume/*"
+                    - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:elastic-ip/*"
+                    - !Sub "arn:${AWS::Partition}:rds:*:${AWS::AccountId}:db:*"
+                  Condition: !If
+                    - IsLab
+                    - StringEquals:
+                        aws:ResourceTag/finops-test: "true"
+                    - !Ref AWS::NoValue
+              # ---------- Guard: excluded resources are never touched ----------
+              - Sid: DenyWritesOnExcluded
+                Effect: Deny
+                Action:
+                  - ec2:StopInstances
+                  - ec2:CreateSnapshot
+                  - ec2:DeleteVolume
+                  - ec2:ReleaseAddress
+                  - ec2:CreateTags
+                  - rds:StopDBInstance
+                  - rds:CreateDBSnapshot
+                  - rds:DeleteDBInstance
+                  - rds:AddTagsToResource
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/finops-exclude: "true"
+              # ---------- Live re-check (read-only) ----------
+              - Sid: LiveRecheck
+                Effect: Allow
+                Action:
+                  - ec2:DescribeInstances
+                  - ec2:DescribeInstanceTypes
+                  - ec2:DescribeVolumes
+                  - ec2:DescribeSnapshots
+                  - ec2:DescribeAddresses
+                  - rds:DescribeDBInstances
+                  - rds:DescribeDBSnapshots
+                  - cloudwatch:GetMetricData
+                  - route53:ListHostedZones
+                Resource: "*"
+              - Sid: LiveRecheckDns
+                Effect: Allow
+                Action: route53:ListResourceRecordSets
+                Resource: !Sub "arn:${AWS::Partition}:route53:::hostedzone/*"
+              # ---------- Framework data ----------
+              - Sid: StateTable
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:Query
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+              - Sid: ApprovalsTable
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-approvals"
+              - Sid: WriteAuditRecords
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub
+                  - "${AuditBucketArn}/remediation-audit/*"
+                  - AuditBucketArn:
+                      Fn::ImportValue: !Sub "${FoundationStackName}-AuditBucketArn"
+              - Sid: WriteFindings
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "arn:${AWS::Partition}:s3:::finops-reports-${AWS::AccountId}-${AWS::Region}/findings/*"
+              - Sid: PublishAlertsAndApprovals
+                Effect: Allow
+                Action: sns:Publish
+                Resource:
+                  - Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
+                  - !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:finops-approvals"
+              - Sid: ReadSigningKey
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  Fn::ImportValue: !Sub "${FoundationStackName}-SigningKeySecretArn"
+              - Sid: OwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-remediator:*"
+
+  # =====================================================================
+  # Approval handler role (Phase 3). No ec2/rds actions and no access to
+  # the state table: it reads/updates its token table, reads the signing
+  # key and invokes the remediator.
+  # =====================================================================
+  ApprovalHandlerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: finops-approval-handler execution role (token table, signing key, invoke remediator)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: finops-approval-handler
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ApprovalsTable
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:UpdateItem
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-approvals"
+              - Sid: ReadSigningKey
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  Fn::ImportValue: !Sub "${FoundationStackName}-SigningKeySecretArn"
+              - Sid: InvokeRemediator
+                Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:finops-remediator"
+              - Sid: OwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-approval-handler:*"
+
+  # =====================================================================
+  # Anomaly processor role (Phase 3). anomalies/ in the reports bucket and
+  # republish to finops-alerts only.
+  # =====================================================================
+  AnomalyProcessorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: finops-anomaly-processor execution role (anomalies/ and finops-alerts only)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: finops-anomaly-processor
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: WriteAnomalies
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "arn:${AWS::Partition}:s3:::finops-reports-${AWS::AccountId}-${AWS::Region}/anomalies/*"
+              - Sid: PublishAlerts
+                Effect: Allow
+                Action: sns:Publish
+                Resource:
+                  Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
+              - Sid: OwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-anomaly-processor:*"
+
+  # =====================================================================
+  # Reporter role (Phase 4). Cost Explorer read, state table read,
+  # costs/ and dashboard/ in the reports bucket, weekly summary email.
+  # =====================================================================
+  ReporterRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: finops-reporter execution role (Cost Explorer read, costs/ and dashboard/)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: finops-reporter
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: CostExplorerRead
+                Effect: Allow
+                Action: ce:GetCostAndUsage
+                Resource: "*"
+              - Sid: ReadStateTable
+                Effect: Allow
+                Action: dynamodb:Query
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state"
+                  - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-resource-state/index/status-index"
+              - Sid: WriteCostsAndDashboard
+                Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:s3:::finops-reports-${AWS::AccountId}-${AWS::Region}/costs/*"
+                  - !Sub "arn:${AWS::Partition}:s3:::finops-reports-${AWS::AccountId}-${AWS::Region}/dashboard/*"
+              - Sid: PublishAlerts
+                Effect: Allow
+                Action: sns:Publish
+                Resource:
+                  Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
+              - Sid: OwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-reporter:*"
+
+  # =====================================================================
+  # Slack notifier role (W11, only if EnableSlack). Reads its webhook
+  # secret only. "??????" matches the 6-character suffix Secrets Manager
+  # adds to every secret ARN.
+  # =====================================================================
+  SlackNotifierRole:
+    Type: AWS::IAM::Role
+    Condition: SlackEnabled
+    Properties:
+      Description: finops-slack-notifier execution role (finops/slack-webhook only)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: finops-slack-notifier
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadSlackWebhook
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:finops/slack-webhook-??????"
+              - Sid: OwnLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-slack-notifier:*"
+
+Outputs:
+  SafetyProfileDeployed:
+    Description: SafetyProfile this stack was deployed with
+    Value: !Ref SafetyProfile
+  ScannerEc2RoleName:
+    Value: !Ref ScannerEc2Role
+  ScannerEc2RoleArn:
+    Value: !GetAtt ScannerEc2Role.Arn
+  ScannerEbsRoleName:
+    Value: !Ref ScannerEbsRole
+  ScannerEbsRoleArn:
+    Value: !GetAtt ScannerEbsRole.Arn
+  ScannerEipRoleName:
+    Value: !Ref ScannerEipRole
+  ScannerEipRoleArn:
+    Value: !GetAtt ScannerEipRole.Arn
+  ScannerRdsRoleName:
+    Value: !Ref ScannerRdsRole
+  ScannerRdsRoleArn:
+    Value: !GetAtt ScannerRdsRole.Arn
+  ScannerTagsRoleName:
+    Value: !Ref ScannerTagsRole
+  ScannerTagsRoleArn:
+    Value: !GetAtt ScannerTagsRole.Arn
+  RemediatorRoleName:
+    Value: !Ref RemediatorRole
+  RemediatorRoleArn:
+    Value: !GetAtt RemediatorRole.Arn
+  ApprovalHandlerRoleName:
+    Value: !Ref ApprovalHandlerRole
+  ApprovalHandlerRoleArn:
+    Value: !GetAtt ApprovalHandlerRole.Arn
+  AnomalyProcessorRoleName:
+    Value: !Ref AnomalyProcessorRole
+  AnomalyProcessorRoleArn:
+    Value: !GetAtt AnomalyProcessorRole.Arn
+  ReporterRoleName:
+    Value: !Ref ReporterRole
+  ReporterRoleArn:
+    Value: !GetAtt ReporterRole.Arn
+  SlackNotifierRoleName:
+    Condition: SlackEnabled
+    Value: !Ref SlackNotifierRole
+  SlackNotifierRoleArn:
+    Condition: SlackEnabled
+    Value: !GetAtt SlackNotifierRole.Arn
