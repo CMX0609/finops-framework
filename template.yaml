@@ -15,7 +15,8 @@ Description: >-
 # already imported.
 # Phase 2 (Step 2.1c): finops-resource-state and status-index now imported
 # from ${FoundationStackName}-StateTableArn. Step 2.3: the finops-scanner-ec2
-# log group ARN now comes from !GetAtt ScannerEc2LogGroup.Arn.
+# log group ARN now comes from !GetAtt ScannerEc2LogGroup.Arn. Step 2.4: the
+# same for finops-scanner-ebs.
 
 Parameters:
   FoundationStackName:
@@ -220,7 +221,30 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-scanner-ebs:*"
+                Resource: !GetAtt ScannerEbsLogGroup.Arn
+
+  ScannerEbsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/finops-scanner-ebs
+      RetentionInDays: 30
+
+  ScannerEbsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: finops-scanner-ebs
+      Description: Detects unattached EBS volumes (ebs-unattached). Read-only.
+      CodeUri: src/scanner_ebs/
+      Role: !GetAtt ScannerEbsRole.Arn
+      MemorySize: 256
+      Timeout: 120
+      LoggingConfig:
+        LogGroup: !Ref ScannerEbsLogGroup
+        LogFormat: Text
+      Environment:
+        Variables:
+          # Home-region Config rule whose result is stored as evidence (foundation.yaml)
+          CONFIG_VOLUME_RULE: ec2-volume-inuse-check
 
   ScannerEipRole:
     Type: AWS::IAM::Role
@@ -696,6 +720,8 @@ Outputs:
     Value: !Ref Profile
   ScannerEc2FunctionName:
     Value: !Ref ScannerEc2Function
+  ScannerEbsFunctionName:
+    Value: !Ref ScannerEbsFunction
   ScannerEc2RoleName:
     Value: !Ref ScannerEc2Role
   ScannerEc2RoleArn:

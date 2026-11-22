@@ -422,3 +422,17 @@ Code in src/scanner_ec2/app.py. Settings: 256 MB, 120 s, python3.12 arm64, layer
 Build-time setting: samconfig.toml deploys Profile=TEST during Phases 2 and 3, so live checks finish in one session. STANDARD is restored for the final deployment in Phase 4.
 
 Unit tests: tests/test_scanner_ec2.py, 26 cases. They cover the positive and negative cases, clear-down, an instance stopped by hand, missing and sparse metrics, a failed region, a vanished instance, an excluded instance, a lost conditional write, and the instance-store and local-NVMe classification.
+
+### 13.2 finops-scanner-ebs (Step 2.4)
+
+Code in src/scanner_ebs/app.py. Same function settings as the EC2 scanner (256 MB, 120 s, its own role and its own 30-day log group). Extra environment variable: CONFIG_VOLUME_RULE=ec2-volume-inuse-check.
+
+| Rule | Behaviour |
+| --- | --- |
+| MATCH | DescribeVolumes with the filter status=available, in every scanned region. Every returned volume matches. EbsGraceDays is applied by the remediator, not the scanner |
+| CLEAR | Attached or deleted volumes aren't returned by the filtered call. reconcile_missing resolves their DETECTED records, in clean regions only |
+| Config evidence | In the home region, when any volume is available, GetComplianceDetailsByConfigRule on ec2-volume-inuse-check. Each matching volume's COMPLIANT or NON_COMPLIANT result is stored as config_inuse_check. Evidence only: it never changes the result. If the rule is missing (the us-east-1 test deployment has no Config) or the call fails, the attribute is left out and config_evidence_unavailable is logged |
+| Attributes | volume_type, size_gib, volume_created. est_daily_cost_usd = price per GB-month x size (gp3 baseline) |
+| Account ID | Taken from the function's own ARN in the invocation context, because DescribeVolumes doesn't return an owner. No STS permission is needed |
+
+Unit tests: tests/test_scanner_ebs.py, 14 cases. They cover a loose volume detected and an attached one not, attach then RESOLVED (M2), a deleted volume RESOLVED, detached again restarting first_seen, a us-east-1 volume detected from the home region (S6, M2), a failed region left untouched, an excluded volume, Config evidence in the home region only, a Config failure that keeps the detection, and evidence pagination.
