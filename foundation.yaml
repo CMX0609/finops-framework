@@ -4,6 +4,7 @@ Description: >-
   account-wide resources of the FinOps framework (Plan 6.0_Final).
   Phase 1, parts 1-3: alert topics, anomaly subscription, budget, signing key,
   audit bucket, CloudTrail trail, AWS Config recorder and rules.
+  Phase 2: finops-resource-state table (Deviation D7, sort key waste_type).
 
 Parameters:
   AlertEmail:
@@ -361,6 +362,41 @@ Resources:
           - AWS::EC2::Volume
           - AWS::RDS::DBInstance
 
+  # ---------- State table (Phase 2). One item per resource and waste type ----------
+  # Deviation D7: sort key waste_type added to the plan's resource_arn key, so a
+  # resource with two findings (for example S1 idle + untagged) holds two items
+  # instead of losing the second under attribute_not_exists.
+  ResourceStateTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: finops-resource-state
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: resource_arn
+          AttributeType: S
+        - AttributeName: waste_type
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: last_seen
+          AttributeType: S
+      KeySchema:
+        - AttributeName: resource_arn
+          KeyType: HASH
+        - AttributeName: waste_type
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: status-index
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: last_seen
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
 Outputs:
   AuditBucketName:
     Description: Audit bucket (cloudtrail/, config/, remediation-audit/)
@@ -399,3 +435,13 @@ Outputs:
     Condition: IsAccountWide
     Description: Monitor the subscription points at
     Value: !If [CreateMonitor, !GetAtt ServicesMonitor.MonitorArn, !Ref ExistingMonitorArn]
+  StateTableName:
+    Description: finops-resource-state table name (Lambda environment variable)
+    Value: !Ref ResourceStateTable
+    Export:
+      Name: !Sub "${AWS::StackName}-StateTableName"
+  StateTableArn:
+    Description: finops-resource-state table ARN (IAM policies; index ARN is <arn>/index/status-index)
+    Value: !GetAtt ResourceStateTable.Arn
+    Export:
+      Name: !Sub "${AWS::StackName}-StateTableArn"
