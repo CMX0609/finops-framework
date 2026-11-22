@@ -436,3 +436,20 @@ Code in src/scanner_ebs/app.py. Same function settings as the EC2 scanner (256 M
 | Account ID | Taken from the function's own ARN in the invocation context, because DescribeVolumes doesn't return an owner. No STS permission is needed |
 
 Unit tests: tests/test_scanner_ebs.py, 14 cases. They cover a loose volume detected and an attached one not, attach then RESOLVED (M2), a deleted volume RESOLVED, detached again restarting first_seen, a us-east-1 volume detected from the home region (S6, M2), a failed region left untouched, an excluded volume, Config evidence in the home region only, a Config failure that keeps the detection, and evidence pagination.
+
+### 13.3 finops-scanner-eip (Step 2.5)
+
+Code in src/scanner_eip/app.py. Same function settings as the other scanners, with no extra environment variables.
+
+| Rule | Behaviour |
+| --- | --- |
+| DNS first | Route 53 is global, so it is read once per run before the region loop: ListHostedZones (public and private), then ListResourceRecordSets for each zone. Every value of every A record is collected. Alias A records have no IP values and are skipped |
+| MATCH | DescribeAddresses in every scanned region. No AssociationId means MATCH |
+| CLEAR | An associated address gives CLEAR. A released address is no longer listed, so reconcile_missing resolves it in clean regions |
+| dns_referenced | true when any A record value equals the address's public IP, with the matching names stored in dns_records. false otherwise. The remediator re-checks DNS live before any release (Phase 3) |
+| Route 53 failure (choice) | Every address is UNKNOWN for that run and route53_lookup_failed is logged. A record must never claim dns_referenced=false when DNS was not checked, so detection pauses for one run rather than writing an unsafe value |
+| Identity | ARN arn:aws:ec2:region:account:elastic-ip/<AllocationId>. The account ID comes from the function ARN. est_daily_cost_usd is the public IPv4 rate x 730 x 12 / 365 |
+
+External DNS providers outside the account can't be checked from Route 53 (the plan's stated gap). That is why release stays behind approval by default.
+
+Unit tests: tests/test_scanner_eip.py, 13 cases. They cover unassociated detected and associated not, associating then RESOLVED, a released address RESOLVED, an A record in a private hosted zone setting dns_referenced (S3n, M2), a Route 53 failure giving UNKNOWN with no records written, a us-east-1 address, a failed region, an excluded address, and the account ID taken from the context.

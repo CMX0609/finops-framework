@@ -16,7 +16,7 @@ Description: >-
 # Phase 2 (Step 2.1c): finops-resource-state and status-index now imported
 # from ${FoundationStackName}-StateTableArn. Step 2.3: the finops-scanner-ec2
 # log group ARN now comes from !GetAtt ScannerEc2LogGroup.Arn. Step 2.4: the
-# same for finops-scanner-ebs.
+# same for finops-scanner-ebs. Step 2.5: finops-scanner-eip.
 
 Parameters:
   FoundationStackName:
@@ -294,7 +294,26 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-scanner-eip:*"
+                Resource: !GetAtt ScannerEipLogGroup.Arn
+
+  ScannerEipLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/finops-scanner-eip
+      RetentionInDays: 30
+
+  ScannerEipFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: finops-scanner-eip
+      Description: Detects unassociated Elastic IPs (eip-unassociated) and Route 53 A records pointing at them. Read-only.
+      CodeUri: src/scanner_eip/
+      Role: !GetAtt ScannerEipRole.Arn
+      MemorySize: 256
+      Timeout: 120
+      LoggingConfig:
+        LogGroup: !Ref ScannerEipLogGroup
+        LogFormat: Text
 
   ScannerRdsRole:
     Type: AWS::IAM::Role
@@ -722,6 +741,8 @@ Outputs:
     Value: !Ref ScannerEc2Function
   ScannerEbsFunctionName:
     Value: !Ref ScannerEbsFunction
+  ScannerEipFunctionName:
+    Value: !Ref ScannerEipFunction
   ScannerEc2RoleName:
     Value: !Ref ScannerEc2Role
   ScannerEc2RoleArn:
