@@ -46,6 +46,15 @@ def aws_env(monkeypatch):
     monkeypatch.setenv("AWS_REGION", HOME_REGION)
 
 
+@pytest.fixture(autouse=True)
+def fresh_session():
+    """The layer shares one boto3 Session per invocation; start each test clean."""
+    from finops_common.regions import reset_session
+    reset_session()
+    yield
+    reset_session()
+
+
 @pytest.fixture
 def aws():
     with mock_aws():

@@ -4,6 +4,7 @@ for_each_region() runs a scan function once per region and reports which
 regions finished without error. A scanner may only CLEAR findings in a clean
 region, so a failed or timed-out API call never resolves anything (UNKNOWN).
 """
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
@@ -21,9 +22,34 @@ CLIENT_CONFIG = Config(
 MAX_WORKERS = 6
 
 
+# One Session for the whole invocation. Each Session parses its own copy of a
+# service's API model, and the EC2 model is very large: a Session per region
+# peaked at about 600 MB over 17 regions and was killed at the 256 MB limit
+# (Step 2.3 smoke test). With one Session every client shares one parsed model.
+# A Session is not thread-safe for creating clients, so creation is locked;
+# the clients themselves are thread-safe.
+_SESSION = None
+_SESSION_LOCK = threading.Lock()
+
+
+def _session():
+    global _SESSION
+    if _SESSION is None:
+        _SESSION = boto3.session.Session()
+    return _SESSION
+
+
 def client(service, region, config=CLIENT_CONFIG):
-    """New client for one region. A Session per call keeps threads safe."""
-    return boto3.session.Session().client(service, region_name=region, config=config)
+    """Client for one region, created from the shared Session."""
+    with _SESSION_LOCK:
+        return _session().client(service, region_name=region, config=config)
+
+
+def reset_session():
+    """Drop the shared Session (tests use this so each moto context starts fresh)."""
+    global _SESSION
+    with _SESSION_LOCK:
+        _SESSION = None
 
 
 def enabled_regions(home_region):

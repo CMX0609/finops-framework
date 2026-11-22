@@ -29,5 +29,7 @@ resolve_s3 = true
 capabilities = "CAPABILITY_IAM"
 confirm_changeset = true
 fail_on_empty_changeset = false
-parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"false\""
+# Profile=TEST during the build (Phases 2-3) so live checks finish in one
+# session; set back to STANDARD for the final deployment in Phase 4.
+parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"false\" Profile=\"TEST\" ScanRegions=\"ALL\""
 tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""

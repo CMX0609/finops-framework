@@ -380,7 +380,7 @@ Lambda Layer finops-common, version 1.0.0, declared in template.yaml as CommonLa
 | constants | Status names, scan results, waste types, resource types, storage classes, control tags |
 | log | Structured logger: one JSON object per line (ts, level, component, event, fields) on stdout, for CloudWatch Logs Insights |
 | settings | Parameters from environment variables with the Section 3 STANDARD defaults. Profile=TEST sets the three hour values to 1. Invalid values fail the invocation |
-| regions | Region list (ScanRegions, or DescribeRegions with AllRegions=false), and for_each_region(), which runs a scan per region (6 threads, 5 s connect and 20 s read timeouts, 3 attempts) and reports clean and failed regions |
+| regions | Region list (ScanRegions, or DescribeRegions with AllRegions=false), and for_each_region(), which runs a scan per region (6 threads, 5 s connect and 20 s read timeouts, 3 attempts) and reports clean and failed regions. Every client comes from one shared boto3 Session, created under a lock, so all clients share one parsed API model. A Session per region peaked at about 600 MB over 17 regions and was killed at 256 MB in the Step 2.3 smoke test. The shared Session peaks at about 100 MB |
 | prices | The Section 10 table and formulas. Anything missing returns None |
 | state | The Section 7 transition table, decide(), and StateStore with the Section 6 conditional writes |
 
@@ -403,3 +403,22 @@ How the state helpers apply the plan. Where the plan doesn't say, the choice is 
 | Numbers | Floats are stored as Decimal. est_daily_cost_usd is left out when the price table has no entry |
 
 Unit tests for the layer: tests/test_common_*.py, 69 cases, pytest with moto. The test table is built from foundation.yaml's own ResourceStateTable definition, so the tests use the deployed key schema. They include the D7 case (two waste types on one resource), a lost conditional write, a create race, a failed region, the REMEDIATED cases, the FAILED retry limit, and every snapshot row against the price module.
+
+### 13.1 finops-scanner-ec2 (Step 2.3)
+
+Code in src/scanner_ec2/app.py. Settings: 256 MB, 120 s, python3.12 arm64, layer finops-common, role ScannerEc2Role, log group /aws/lambda/finops-scanner-ec2 (30 days, created by the stack and set through LoggingConfig). Environment: PROFILE, SCAN_REGIONS, STATE_TABLE_NAME (imported), CPU_THRESHOLD, EC2_OBSERVATION_HOURS, LOG_LEVEL.
+
+| Rule | Behaviour |
+| --- | --- |
+| State first | stopped, stopping, shutting-down, terminated: CLEAR, inactive, with no metric read. pending: UNKNOWN |
+| Full window (choice) | A running instance is judged only once it has been running for the whole Ec2ObservationHours. LaunchTime resets on every start, so an instance the framework stopped and someone restarted is judged over a fresh window, which is the REMEDIATED rule in Section 7. Under the window: UNKNOWN |
+| Metric | GetMetricData, AWS/EC2 CPUUtilization, Average. Period is 300 s for windows up to 24 h (TEST) and 3600 s above that (STANDARD), and the mean of the periods is compared with CpuThreshold. Strictly below is MATCH |
+| Missing data (choice) | No datapoints, or fewer than half the expected periods, gives UNKNOWN. A failed metric call also gives UNKNOWN for that instance |
+| storage_class | instance-store root: instance-store. EBS root on a type with InstanceStorageSupported (the d families): local-nvme. Otherwise ebs |
+| Extra attributes | instance_type, plus cpu_average when the metric was read. est_daily_cost_usd covers instance hours only (Section 10) |
+| Clear-down | Every instance described in a clean region counts as seen. DETECTED records for instances no longer listed are resolved by reconcile_missing |
+| Errors | A failed region is logged and skipped, and the run still succeeds. A failed state write is logged, the run finishes, then the invocation raises so the error alarm (Phase 3) fires. A lost conditional write is not an error |
+
+Build-time setting: samconfig.toml deploys Profile=TEST during Phases 2 and 3, so live checks finish in one session. STANDARD is restored for the final deployment in Phase 4.
+
+Unit tests: tests/test_scanner_ec2.py, 26 cases. They cover the positive and negative cases, clear-down, an instance stopped by hand, missing and sparse metrics, a failed region, a vanished instance, an excluded instance, a lost conditional write, and the instance-store and local-NVMe classification.

@@ -1,7 +1,9 @@
 """finops_common.regions: region list and the clean / failed report."""
 import pytest
 
-from finops_common.regions import enabled_regions, for_each_region, resolve_regions
+from concurrent.futures import ThreadPoolExecutor
+
+from finops_common.regions import client, enabled_regions, for_each_region, resolve_regions
 from finops_common.settings import load_settings
 
 
@@ -45,3 +47,14 @@ def test_region_discovery_failure_propagates(monkeypatch):
     monkeypatch.setattr(r, "enabled_regions", boom)
     with pytest.raises(RuntimeError):
         resolve_regions(load_settings({"AWS_REGION": "ap-southeast-1"}))
+
+
+def test_clients_share_one_session_and_api_model():
+    """Step 2.3 OOM fix: every client, from any thread, reuses one parsed model."""
+    regions = ["ap-southeast-1", "us-east-1", "eu-west-1", "eu-central-1"] * 3
+    with ThreadPoolExecutor(6) as pool:
+        clients = list(pool.map(lambda r: client("ec2", r), regions))
+    assert len({id(cl._loader) for cl in clients}) == 1
+    # The large parsed EC2 model (a dict) is loaded once and shared by all clients.
+    assert len({id(cl.meta.service_model._service_description) for cl in clients}) == 1
+    assert {cl.meta.region_name for cl in clients} == set(regions)

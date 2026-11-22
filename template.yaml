@@ -3,8 +3,9 @@ Transform: AWS::Serverless-2016-10-31
 Description: >-
   finops-framework: everything that runs (Plan 6.0_Final). Safe to delete and
   redeploy. Phase 1 (Step 1.14): one IAM execution role per function, each
-  trusting lambda.amazonaws.com only. Phase 2: finops-common layer. Lambdas,
-  schedules, approvals table, function URL and alarms are added in Phases 2-4.
+  trusting lambda.amazonaws.com only. Phase 2: finops-common layer and the
+  scanners. Schedules, approvals table, function URL and alarms are added in
+  Phases 3-4.
 
 # Deviation D4 (temporary): resources that later phases create are referenced
 # by ARNs built from the plan's fixed names (!Sub), because their foundation
@@ -13,7 +14,8 @@ Description: >-
 # (this stack) in the phase that creates it. Resources that exist today are
 # already imported.
 # Phase 2 (Step 2.1c): finops-resource-state and status-index now imported
-# from ${FoundationStackName}-StateTableArn.
+# from ${FoundationStackName}-StateTableArn. Step 2.3: the finops-scanner-ec2
+# log group ARN now comes from !GetAtt ScannerEc2LogGroup.Arn.
 
 Parameters:
   FoundationStackName:
@@ -33,11 +35,50 @@ Parameters:
     Description: true creates the Slack notifier role (and, from W11, its Lambda).
     AllowedValues: ["true", "false"]
     Default: "false"
+  Profile:
+    Type: String
+    Description: STANDARD uses the real windows. TEST sets every hour value to 1 so a test finishes in one session.
+    AllowedValues: [STANDARD, TEST]
+    Default: STANDARD
+  ScanRegions:
+    Type: String
+    Description: Comma-separated regions the scanners loop over, or ALL for every enabled region.
+    Default: ALL
+    AllowedPattern: '^(ALL|[a-z]{2}(-[a-z]+)+-[0-9](,[a-z]{2}(-[a-z]+)+-[0-9])*)$'
+  CpuThreshold:
+    Type: Number
+    Description: Percent. Average CPU below this over the observation window counts as idle (EC2 and RDS).
+    Default: 5
+    MinValue: 0.1
+    MaxValue: 99
+  Ec2ObservationHours:
+    Type: Number
+    Description: Hours an EC2 instance is observed before it can be called idle (STANDARD 168; TEST forces 1).
+    Default: 168
+    MinValue: 1
 
 Conditions:
   IsLab: !Equals [!Ref SafetyProfile, LAB]
   IsProduction: !Equals [!Ref SafetyProfile, PRODUCTION]
   SlackEnabled: !Equals [!Ref EnableSlack, "true"]
+
+# Settings every framework function shares. Each function adds its own
+# memory, timeout, role and extra environment variables.
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures:
+      - arm64
+    Handler: app.handler
+    Layers:
+      - !Ref CommonLayer
+    Environment:
+      Variables:
+        PROFILE: !Ref Profile
+        SCAN_REGIONS: !Ref ScanRegions
+        LOG_LEVEL: INFO
+        STATE_TABLE_NAME:
+          Fn::ImportValue: !Sub "${FoundationStackName}-StateTableName"
 
 Resources:
   # =====================================================================
@@ -107,7 +148,33 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-scanner-ec2:*"
+                Resource: !GetAtt ScannerEc2LogGroup.Arn
+
+  # Log group created by the stack (30-day retention). The role has no
+  # logs:CreateLogGroup, so Lambda writes only into this group. Its Arn
+  # attribute ends in :*, which covers the log streams.
+  ScannerEc2LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/finops-scanner-ec2
+      RetentionInDays: 30
+
+  ScannerEc2Function:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: finops-scanner-ec2
+      Description: Detects idle EC2 instances (ec2-idle). Read-only.
+      CodeUri: src/scanner_ec2/
+      Role: !GetAtt ScannerEc2Role.Arn
+      MemorySize: 256
+      Timeout: 120
+      LoggingConfig:
+        LogGroup: !Ref ScannerEc2LogGroup
+        LogFormat: Text
+      Environment:
+        Variables:
+          CPU_THRESHOLD: !Ref CpuThreshold
+          EC2_OBSERVATION_HOURS: !Ref Ec2ObservationHours
 
   ScannerEbsRole:
     Type: AWS::IAM::Role
@@ -624,6 +691,11 @@ Outputs:
   SafetyProfileDeployed:
     Description: SafetyProfile this stack was deployed with
     Value: !Ref SafetyProfile
+  ProfileDeployed:
+    Description: Timing profile this stack was deployed with
+    Value: !Ref Profile
+  ScannerEc2FunctionName:
+    Value: !Ref ScannerEc2Function
   ScannerEc2RoleName:
     Value: !Ref ScannerEc2Role
   ScannerEc2RoleArn:
