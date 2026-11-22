@@ -1,22 +1,20 @@
 # STATE.md — FinOps Framework FYP build
 
-Last updated: 2026-11-20 21:20 MYT (foundation Phase 1 complete; Config evaluations proven)
+Last updated: 2026-11-22 15:48 MYT (Step 1.13 complete: Project and CostCenter cost allocation tags activated and backfilled from 2026-11-01)
 Build spec: FYP Development Plan 6.0_Final. Intent: Investigation Report (TP071180).
 All values below come from console screens and command output pasted during the session, not from memory.
 
 ## Where we are
 
 - **Phase:** 1 — Environment, governance and IAM
-- **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv
+- **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv, cost allocation tags (Step 1.13, 2026-11-22)
 - **Foundation:** Phase 1 resources deployed (parts 1-3, 2026-11-20)
 - **Not started:** framework stack (IAM roles), design document, least-privilege test, deploy.sh, Pricing Calculator estimate
 
 ## Exact next step
 
-**Step 1.13 (from 2026-11-21 about 15:40 MYT):** Billing and Cost Management → Cost allocation tags → User-defined. Check that Project and CostCenter are listed, activate both, then request a backfill from 2026-11-01 (Deviation D2).
-**Then Step 1.14:** start `template.yaml` (finops-framework stack) with one IAM role per function, role names as stack outputs.
+**Step 1.14:** start `template.yaml` (finops-framework stack) with one IAM role per function, role names as stack outputs.
 Design document note: required-tags scope is EC2 instance, EBS volume and RDS instance, because REQUIRED_TAGS does not support AWS::EC2::EIP.
-From 2026-11-21 about 15:40 MYT: check Billing → Cost allocation tags for Project and CostCenter, activate them, then backfill (D2).
 
 ## Account
 
@@ -51,7 +49,7 @@ From 2026-11-21 about 15:40 MYT: check Billing → Cost allocation tags for Proj
 | Item | Status |
 | --- | --- |
 | Cost Explorer | Enabled 2026-11-09 about 21:27 MYT. Data viewable, showing $0.00 (checked 2026-11-20) |
-| Cost allocation tags (Project, CostCenter) | Not activated. Activate after the first foundation deploy, then backfill (Deviation D2) |
+| Cost allocation tags (Project, CostCenter) | Active. Activated in the console 2026-11-22 07:40:19 UTC (15:40 MYT); `aws ce list-cost-allocation-tags --tag-keys Project CostCenter --region us-east-1` shows Status Active for both. Backfill from 2026-11-01T00:00:00Z requested 07:42:38 UTC, SUCCEEDED 07:47:57 UTC (`list-cost-allocation-tag-backfill-history`). Cost Explorer refreshes once every 24 hours, so tag grouping may appear from 2026-11-23. Other user-defined keys listed and left Inactive on purpose (not in the plan): ManagedStackSource, Name, finops-managed, finops-test. Next backfill allowed no earlier than 2026-11-23 15:42 MYT |
 | Anomaly monitor (existing, AWS-created) | Default-Services-Monitor, type DIMENSIONAL (AWS services), arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6. Checked from the CLI via us-east-1 |
 | Anomaly subscription (existing, AWS-created) | Default-Services-Subscription, email chaimx94666@gmail.com. Left unchanged |
 | Compute Optimizer | Opted in, this account only, status Active. Enhanced infrastructure metrics off. Organizations trusted access not enabled, so the org-level account table shows "Cannot get accounts" (expected) |
@@ -145,7 +143,7 @@ Nothing is deployed yet. These are the values decided so far for the first deplo
 | ID | Deviation | Reason | Effect | Accepted |
 | --- | --- | --- | --- | --- |
 | D1 | AWS Organizations created (management account only) | IAM Identity Center permission sets need an organization instance. An account instance doesn't support AWS account access | None on stack design. Compute Optimizer opted in for "this account only" | 2026-11-09 |
-| D2 | Project and CostCenter cost allocation tags activated after the first foundation deploy, not on day 1 | AWS lists a tag key for activation only after it is applied to a resource (up to 24 hours), so a new untagged account has nothing to activate | Activate within about 24 hours of the first foundation deploy, then backfill to the start of the month. No tagged cost history lost | 2026-11-09 |
+| D2 | Project and CostCenter cost allocation tags activated after the first foundation deploy, not on day 1 | AWS lists a tag key for activation only after it is applied to a resource (up to 24 hours), so a new untagged account has nothing to activate | Activate within about 24 hours of the first foundation deploy, then backfill to the start of the month. No tagged cost history lost. **Closed 2026-11-22:** activated and backfilled from 2026-11-01 (SUCCEEDED) | 2026-11-09 |
 | D3 | AWSServiceRoleForConfig not managed by finops-foundation; the recorder references it by ARN | First part 3 deploy (2026-11-20 19:23) failed: the delivery channel depended on the recorder, but CloudFormation counts a recorder as created only once it records, which needs a channel (deadlock, NotStabilized after ~30 min). Rollback kept the role (DeletionPolicy Retain), so creating it again would fail with "role name has been taken" | None on behaviour. Template fixed: no channel-to-recorder dependency; rules depend on both. Service-linked role is account-wide, so the us-east-1 test deploy also uses it. Retry deployed cleanly 2026-11-20 20:03 | 2026-11-20 |
 
 ## Open issues
