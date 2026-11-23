@@ -1,21 +1,25 @@
 # STATE.md — FinOps Framework FYP build
 
-Last updated: 2026-11-23 10:55 MYT (**Phase 2 in progress. Step 2.8 M2 live checks under way:** 6 of 9 M2 checks passed live; the EC2 checks wait for the 1 h TEST window, from 11:20 MYT)
+Last updated: 2026-11-23 11:45 MYT (**Phase 2 complete. Milestone M2 passed 2026-11-23 11:38 MYT.** End-of-phase update)
 Build spec: FYP Development Plan 6.0_Final. Intent: Investigation Report (TP071180).
 All values below come from console screens and command output pasted during the session, not from memory.
 
 ## Where we are
 
-- **Phase:** 2 — State store and core scanners (W4 to W7, 23 Nov to 20 Dec 2026): **in progress**. Phase 1 complete, M1 passed 2026-11-22
+- **Phase:** 2 — State store and core scanners: **complete, M2 passed 2026-11-23** (planned W4 to W7, 23 Nov to 20 Dec 2026, so about four weeks ahead of schedule). Next: Phase 3 — Scheduling, alerting, remediation and the approval gate (planned W8 to W11, 21 Dec 2026 to 17 Jan 2027). Phase 1 complete, M1 passed 2026-11-22
 - **Done:** account, root security, IAM Identity Center, billing access, Cost Explorer, anomaly monitor check, Compute Optimizer, Lambda quota request, local toolchain, CLI SSO profile, repository and venv, cost allocation tags (Step 1.13, 2026-11-22), framework IAM roles (Step 1.14), least-privilege simulator test (Step 1.15), design document (Step 1.16, docs/design-document.md), deploy.sh (Step 1.17), Pricing Calculator estimate (Step 1.18), M1 exit check (Step 1.19). Phase 2: Step 2.1 key decision (D7), finops-resource-state table and exports, framework roles import the state-table ARN (2026-11-23); Step 2.2 finops-common layer (prebuilt python/ layout, no sam build); Step 2.3 finops-scanner-ec2 deployed and smoke-tested (22 regions clean), OOM fixed by a shared boto3 Session; Step 2.4 finops-scanner-ebs, Step 2.5 finops-scanner-eip, Step 2.6 finops-scanner-rds, Step 2.7 finops-scanner-tags, each deployed with a live smoke test (2026-11-23)
 - **Foundation:** Phase 1 resources deployed (parts 1-3, 2026-11-20). Phase 2 finops-resource-state added 2026-11-23 00:48 MYT
 - **Framework:** Phase 1 IAM roles deployed (Step 1.14, 2026-11-22, SafetyProfile=LAB, EnableSlack=false). State-table ARNs switched to Fn::ImportValue 2026-11-23 00:55 MYT. finops-common layer (version 2) and all five scanners added 2026-11-23 (Profile=TEST). No schedules yet (Phase 3): scanners are invoked by hand
-- **In progress:** Step 2.8 M2 live checks. Done: 2.8a instances launched, 2.8b test resources, 2.8c EBS/EIP checks, 2.8d us-east-1 block. Left: 2.8e EC2 checks, 2.8f teardown, M2 sign-off. Then Phase 3
+- **Phase 2 finished with:** Step 2.8 M2 live checks (2.8a-f), all 9 checks passed live, every test resource torn down, state table left with 0 DETECTED records
+- **Not started:** Phase 3
 
 ## Exact next step
 
-**Phase 2, Step 2.8e (at or after 11:20 MYT on 2026-11-23):** EC2 checks. The instances launched 02:16:11 and 02:16:14 UTC, so the 1 h TEST window completes at about 11:16 MYT. Invoke finops-scanner-ec2: expect the idle instance i-0d307ce1738c30834 created:DETECTED (storage_class ebs, cpu_average about 0.2) and the busy instance i-00822b9cff68cd0f9 CLEAR with no record (about 9% CPU). Then stop the idle instance by hand (aws ec2 stop-instances), wait for stopped, invoke again: its record must be RESOLVED. That closes the last three M2 items.
-**Then Step 2.8f, teardown** (all in the Live test resources table below): terminate both instances, delete vol-03b004e2dce01ac95 (it's attached to the busy instance, so it detaches when the instance terminates; delete it after) and vol-007309f575d3ca645, release eipalloc-0bc2fcabda722d9be and eipalloc-0e3d19ad8b4d5bbfa, delete the A record and then hosted zone Z0704135CXNKQE503QDC **before 22:21 MYT** (12 h free window), then confirm 0 instances, volumes and addresses in both regions. Then M2 sign-off and the end-of-phase STATE update.
+**Phase 3, Step 3.1:** settle the Phase 3 build order before writing code. The plan builds DRY_RUN first, then APPROVAL, then ACTIVE. Points to settle at the start:
+(a) The reports bucket finops-reports-<account>-<region> is listed in the Phase 4 table (Foundation, Retain), but Phase 3 writers need it: the remediator writes findings/ and the anomaly processor writes anomalies/. It has to be created at the start of Phase 3. This is an ordering point within the plan, not a deviation.
+(b) Foundation additions: the reports bucket, the finops-approvals SNS topic (approver email subscription, confirmed with --authenticate-on-unsubscribe true), and later finops/slack-webhook behind EnableSlack (W11), plus their exports (closes those D4 items).
+(c) Framework additions: EventBridge Scheduler schedules (Asia/Kuala_Lumpur; TEST hourly at minute 0 for the scanners, minute 15 for the remediator), the scheduler execution role, finops-remediator (six-step run, 300 s), the finops-approvals table, finops-approval-handler with its function URL, finops-anomaly-processor, the two CloudWatch alarms, and the EbsGraceDays, EipGraceDays, RdsEscalateAfterStops, Mode and AllowAutoDestructive parameters. How TEST shortens the day-based grace periods has to be fixed here (settings.py note).
+(d) Once schedules exist, scanners run hourly in TEST. That's cheap with no test resources, but every run writes logs.
 Invoke scanners by hand with `--cli-read-timeout 150` (the CLI's default 60 s read timeout retries the invoke).
 To re-run the matrix later: `sam deploy --config-env framework --parameter-overrides FoundationStackName=finops-foundation SafetyProfile=<LAB|PRODUCTION> EnableSlack=true Profile=TEST ScanRegions=ALL` (a command-line --parameter-overrides replaces samconfig's whole list, so repeat every non-default value), then `python scripts/iam_matrix.py --expect-profile <LAB|PRODUCTION>`, then `sam deploy --config-env framework` to restore the samconfig values.
 Design document note: required-tags scope is EC2 instance, EBS volume and RDS instance, because REQUIRED_TAGS does not support AWS::EC2::EIP.
@@ -154,29 +158,30 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 | ./deploy.sh succeeds from a clean checkout, and samconfig.toml holds no secrets | **Passed 2026-11-22.** Fresh `git clone` to C:\Users\Maxcm\finops-clean-test (Git Bash), `./deploy.sh`: session check OK (chai-admin), "No secret values found.", foundation.yaml valid, template.yaml valid SAM template, "No changes to deploy" for finops-foundation and finops-framework, both UPDATE_COMPLETE, SafetyProfile LAB, all finops-alerts subscriptions confirmed, Done. Clone removed afterwards |
 | Pricing Calculator estimate recorded against the cost table | **Passed 2026-11-22.** Public calculator, Asia Pacific (Singapore): A1 Secrets 0.81, A2 Config 0.61, B1 EC2 t3.micro x2 150 h 3.96, B2 long run 1.48, B3 c5d.large 1 h 0.11, B4 m5.large 24 h 2.88, B5 EBS gp3 20 GB 1.92, B6 RDS db.t4g.micro 96 h 5.16; total 16.93 per month. Project total 18.56 USD, 21.56 with every remaining item at its plan ceiling, against the plan's 20 to 25. Only A2 Config is above its plan line (2.25 vs 1 to 2). First B6 entry showed 49.69 (hidden extra charge), corrected to 5.16 before export. Evidence: docs/evidence/pricing-calculator-20261122.pdf, share link https://calculator.aws/#/estimate?id=5a8eda171678586bf3961be04fecdbe1a2a54f17 (valid one year), design document Section 10.1 |
 
-## Live test resources (Step 2.8, created 2026-11-23, all tagged finops-test=true)
+## Live test resources (Step 2.8, created 2026-11-23, all tagged finops-test=true). **All torn down 2026-11-23 11:33-11:38 MYT** (Step 2.8f)
 
 | Resource | ID | Notes |
 | --- | --- | --- |
-| Idle t3.micro finops-m2-idle | i-0d307ce1738c30834 | ap-southeast-1a, subnet-0727b1b06f72ff469, no public IP, standard credits, IMDSv2 required, AL2023 x86_64 via resolve:ssm. LaunchTime 2026-11-23T02:16:11Z. CPU about 0.18-0.22% |
-| Busy t3.micro finops-m2-busy | i-00822b9cff68cd0f9 | Same settings plus user data scenarios/busy-load.sh (one process spinning 0.18 s per second). LaunchTime 2026-11-23T02:16:14Z. CPU 9.32% in the first full 5-minute period. Has vol-03b004e2dce01ac95 attached as /dev/sdf (S2n shape) |
-| Loose volume finops-m2-loose | vol-03b004e2dce01ac95 | 1 GiB gp3, ap-southeast-1a. Now attached to the busy instance (record RESOLVED) |
-| Excluded volume finops-m2-excluded | vol-007309f575d3ca645 | 1 GiB gp3, finops-exclude=true. Record EXCLUDED |
+| Idle t3.micro finops-m2-idle (**terminated**) | i-0d307ce1738c30834 | ap-southeast-1a, subnet-0727b1b06f72ff469, no public IP, standard credits, IMDSv2 required, AL2023 x86_64 via resolve:ssm. LaunchTime 2026-11-23T02:16:11Z. CPU about 0.18-0.22% |
+| Busy t3.micro finops-m2-busy (**terminated**) | i-00822b9cff68cd0f9 | Same settings plus user data scenarios/busy-load.sh (one process spinning 0.18 s per second). LaunchTime 2026-11-23T02:16:14Z. CPU 9.32% in the first full 5-minute period. Has vol-03b004e2dce01ac95 attached as /dev/sdf (S2n shape) |
+| Loose volume finops-m2-loose (**deleted**) | vol-03b004e2dce01ac95 | 1 GiB gp3, ap-southeast-1a. Was attached to the busy instance; detached by its termination, then deleted. Record RESOLVED |
+| Excluded volume finops-m2-excluded (**deleted**) | vol-007309f575d3ca645 | 1 GiB gp3, finops-exclude=true. Record stays EXCLUDED as history (clear-down only touches DETECTED records) |
 | us-east-1 volume finops-m2-loose-us | vol-061bb9b4fa9b7333f | **Deleted** in Step 2.8d. Record RESOLVED |
-| Elastic IP finops-m2-eip | eipalloc-0bc2fcabda722d9be (13.251.78.247) | Unassociated. Record DETECTED, dns_referenced false |
-| Elastic IP finops-m2-eip-dns | eipalloc-0e3d19ad8b4d5bbfa (3.0.173.25) | Unassociated. Record DETECTED, dns_referenced true, dns_records app.finops-m2.internal. |
-| Route 53 private hosted zone finops-m2.internal | Z0704135CXNKQE503QDC | On vpc-0a871a0551e45c976 (default VPC, ap-southeast-1). A record app.finops-m2.internal. 3.0.173.25. Created 10:21 MYT: **delete before 22:21 MYT** |
+| Elastic IP finops-m2-eip (**released**) | eipalloc-0bc2fcabda722d9be (13.251.78.247) | Record RESOLVED after release (eip run resolved_missing 2) |
+| Elastic IP finops-m2-eip-dns (**released**) | eipalloc-0e3d19ad8b4d5bbfa (3.0.173.25) | dns_referenced true while it existed. Record RESOLVED after release |
+| Route 53 private hosted zone finops-m2.internal | Z0704135CXNKQE503QDC | On vpc-0a871a0551e45c976 (default VPC, ap-southeast-1). A record app.finops-m2.internal. 3.0.173.25. Created 10:21 MYT. A record deleted, then the zone deleted at 11:33 MYT, inside the 12 h free window. list-hosted-zones shows 0 named finops-m2.internal. |
 | Test role finops-test-scanner-ebs-blocked | (deleted) | Created and deleted in Step 2.8d (NoSuchEntity confirmed) |
+| Teardown check (2026-11-23 11:38 MYT) | — | ap-southeast-1 and us-east-1: 0 instances (pending/running/stopping/stopped), 0 volumes, 0 addresses; 0 hosted zones named finops-m2.internal. Follow-up scanner runs: eip resolved_missing 2; ebs evaluated 0; ec2 evaluated 2 (terminated instances are still listed for about 1 h, CLEAR inactive, unchanged). State table by status-index: DETECTED 0, EXCLUDED 1, RESOLVED 8 (3 smoke-test + 5 M2) |
 
-## Milestone M2 exit check
+## Milestone M2 exit check — **PASSED 2026-11-23 11:38 MYT** (9 of 9)
 
 | Check | Status |
 | --- | --- |
 | All unit tests pass | **Passed 2026-11-23 02:51 MYT:** `python -m pytest -q` 164 passed (layer 70, ec2 26, ebs 14, eip 13, rds 28, tags 13), local Python 3.12, pytest + moto only. Covers every Phase 2 unit case the plan lists: positive and negative per scanner, clear-down, stopped outside the framework to RESOLVED, failed region untouched, running instance with missing metrics UNKNOWN, lost conditional write skipped, RDS restart over RdsRecheckHours, instance-store root |
-| TEST profile: idle t3.micro, loose 1 GiB volume and unassociated Elastic IP all detected | **Partly passed 2026-11-23 10:30 MYT:** loose volume vol-03b004e2dce01ac95 created:DETECTED (config_inuse_check NON_COMPLIANT recorded as Config evidence); Elastic IP eipalloc-0bc2fcabda722d9be created:DETECTED. Idle t3.micro i-0d307ce1738c30834: Step 2.8e |
-| A busy t3.micro is not detected | Step 2.8e (i-00822b9cff68cd0f9, about 9% CPU) |
+| TEST profile: idle t3.micro, loose 1 GiB volume and unassociated Elastic IP all detected | **Passed 2026-11-23:** loose volume vol-03b004e2dce01ac95 created:DETECTED 10:30 MYT (config_inuse_check NON_COMPLIANT recorded as Config evidence); Elastic IP eipalloc-0bc2fcabda722d9be created:DETECTED 10:30 MYT; idle t3.micro i-0d307ce1738c30834 created:DETECTED 11:27 MYT (request 7ef58050, cpu_average 0.195, storage_class ebs, est 0.3168/day, 137 MB) |
+| A busy t3.micro is not detected | **Passed 2026-11-23 11:27 MYT:** i-00822b9cff68cd0f9 (about 9% CPU from scenarios/busy-load.sh) gave CLEAR; no record created (get-item null) |
 | Attaching the loose volume turns its record RESOLVED on the next run | **Passed 2026-11-23 10:33 MYT:** vol-03b004e2dce01ac95 attached to i-00822b9cff68cd0f9, next ebs run resolved_missing 1, record RESOLVED hits 0 |
-| Stopping the idle t3.micro by hand turns its record RESOLVED on the next run | Step 2.8e |
+| Stopping the idle t3.micro by hand turns its record RESOLVED on the next run | **Passed 2026-11-23 11:29 MYT:** stop-instances by hand, next ec2 run (request 14578e2f, 139 MB) DETECTED->RESOLVED, hits 0 |
 | us-east-1 blocked for one run (deny on a test copy of the role): its records stay unchanged | **Passed 2026-11-23 10:45 MYT (Option A, test copy of the role):** finops-test-scanner-ebs-blocked = ScannerEbsRole's inline policy finops-scanner-ebs copied + Deny ec2:DescribeVolumes when aws:RequestedRegion=us-east-1. The us-east-1 volume was deleted first, so a wrong clear-down would have resolved it. Blocked run: regions_failed us-east-1 (UnauthorizedOperation, explicit deny), 21 clean, resolved_missing 0, record still DETECTED hits 2. Real role restored: 22 clean, resolved_missing 1, record RESOLVED hits 0. Function role back to finops-framework-ScannerEbsRole-xctIdqYUKDb2; test role deleted |
 | A loose volume in us-east-1 is detected from the home-region function | **Passed 2026-11-23 10:30 MYT:** vol-061bb9b4fa9b7333f created:DETECTED with region us-east-1 by finops-scanner-ebs in ap-southeast-1 |
 | An Elastic IP with a matching Route 53 A record is flagged dns_referenced=true | **Passed 2026-11-23 10:30 MYT:** eipalloc-0e3d19ad8b4d5bbfa (3.0.173.25) DETECTED with dns_referenced true and dns_records app.finops-m2.internal. (private zone Z0704135CXNKQE503QDC); the other address false; route53_checked true |
@@ -208,5 +213,7 @@ Foundation values are deployed (finops-foundation). Framework values marked depl
 
 9. Lambda memory headroom: scanners peak at 134-151 MB of 256 MB over 22 regions (Step 2.3-2.7 smoke tests). Keep the shared boto3 Session rule in finops_common.regions; per-thread Sessions reached about 600 MB.
 10. Manual invokes: use `aws lambda invoke ... --cli-read-timeout 150`. With the default 60 s, the CLI retries a slow invoke, which runs the function twice.
+11. EXCLUDED records stay EXCLUDED after their resource is deleted (clear-down only touches DETECTED, by the Section 7 table). The reporter (Phase 4) should count EXCLUDED findings only for resources that still exist, or report them as history.
+12. Terminated EC2 instances stay in DescribeInstances for about 1 h and are evaluated as CLEAR (inactive). Expected, and no write results.
 
 Closed: Lambda quota approved (1000); Cost Explorer data ready; AlertEmail/ApproverEmail decided.
