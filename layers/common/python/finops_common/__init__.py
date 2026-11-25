@@ -9,7 +9,9 @@ Modules:
     settings   parameters read from environment variables (TEST/STANDARD)
     regions    region iterator that reports which regions scanned cleanly
     prices     static price table dated 2026-11-22 and the cost formulas
-    state      transition table and conditional writes to finops-resource-state
+    state      transition table and conditional writes to finops-resource-state,
+               plus the remediator's alert, claim and sweep writes (Phase 3)
+    plans      mode table (design document Section 8): planned action and gate
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

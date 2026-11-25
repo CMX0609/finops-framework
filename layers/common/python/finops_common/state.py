@@ -425,6 +425,108 @@ class StateStore:
             extra_condition="attribute_not_exists(#ra)", extra_names={"#ra": "restarted_at"},
         )
 
+    # ----- remediator (Phase 3). Same conditional-write rule as the scanners -----
+
+    def mark_alerted(self, item, now=None):
+        """Step 2: set alerted_at on a DETECTED record only if it is still empty.
+
+        Two remediator runs at once can both read the record, but only one
+        wins this write, so each finding is alerted once per appearance.
+        """
+        now = now or utc_now()
+        return self.transition(
+            item["resource_arn"], item["waste_type"], c.DETECTED, c.DETECTED, actor=REMEDIATOR,
+            set_attrs={"alerted_at": iso(now)},
+            extra_condition="attribute_not_exists(#al)", extra_names={"#al": "alerted_at"},
+        )
+
+    def claim(self, item, now=None):
+        """Step 3: DETECTED -> IN_PROGRESS with claimed_at (the 15-minute lease).
+
+        Also conditioned on rejected_until being absent or past, so a record
+        rejected between the read and this write is not claimed.
+        """
+        now = now or utc_now()
+        return self.transition(
+            item["resource_arn"], item["waste_type"], c.DETECTED, c.IN_PROGRESS, actor=REMEDIATOR,
+            set_attrs={"claimed_at": iso(now)},
+            extra_condition="attribute_not_exists(#ru) OR #ru <= :now",
+            extra_names={"#ru": "rejected_until"}, extra_values={":now": iso(now)},
+        )
+
+    def sweep(self, now=None, lease=_dt.timedelta(minutes=15), token_exists=None):
+        """Step 1 of every scheduled run: return stuck records to DETECTED.
+
+        * IN_PROGRESS whose claimed_at is older than lease (lost lease).
+        * REJECTED whose rejected_until has passed.
+        * PENDING_APPROVAL whose approval_expires_at has passed, or whose
+          approval_token is not in finops-approvals (token_exists(token) is
+          False). approval_token and approval_expires_at are cleared.
+
+        Each write is also conditioned on the attribute that made it due, so a
+        record refreshed in between is left alone. token_exists may be None
+        (only expiry is checked) and may raise: that record is then skipped
+        and logged, never reset on an error. Returns counts per reason.
+        """
+        now = now or utc_now()
+        counts = {"lease_expired": 0, "rejection_ended": 0, "approval_expired": 0,
+                  "token_missing": 0, "skipped": 0}
+
+        for item in self.query_status(c.IN_PROGRESS):
+            claimed = item.get("claimed_at")
+            if claimed and parse_iso(claimed) > now - lease:
+                continue
+            ok = self._sweep_write(item, c.IN_PROGRESS, ["claimed_at"], "claimed_at", claimed)
+            counts["lease_expired" if ok else "skipped"] += 1
+
+        for item in self.query_status(c.REJECTED):
+            until = item.get("rejected_until")
+            if until and parse_iso(until) > now:
+                continue
+            ok = self._sweep_write(item, c.REJECTED, [], "rejected_until", until)
+            counts["rejection_ended" if ok else "skipped"] += 1
+
+        for item in self.query_status(c.PENDING_APPROVAL):
+            token = item.get("approval_token")
+            expires = item.get("approval_expires_at")
+            if not token or not expires or parse_iso(expires) <= now:
+                reason = "approval_expired"
+            else:
+                if token_exists is None:
+                    continue
+                try:
+                    if token_exists(token):
+                        continue
+                except Exception as err:  # noqa: BLE001 - an error must never reset a record
+                    self._log.warning("sweep_token_check_failed", resource_arn=item["resource_arn"],
+                                      waste_type=item["waste_type"], error=str(err))
+                    counts["skipped"] += 1
+                    continue
+                reason = "token_missing"
+            ok = self._sweep_write(item, c.PENDING_APPROVAL,
+                                   ["approval_token", "approval_expires_at"], "approval_token", token)
+            counts[reason if ok else "skipped"] += 1
+
+        self._log.info("sweep_done", **counts)
+        return counts
+
+    def _sweep_write(self, item, from_status, removes, guard_name, guard_value):
+        if guard_value is None:
+            extra = "attribute_not_exists(#g)"
+            values = None
+        else:
+            extra = "#g = :g"
+            values = {":g": guard_value}
+        ok = self.transition(
+            item["resource_arn"], item["waste_type"], from_status, c.DETECTED, actor=SWEEP,
+            remove_attrs=removes, extra_condition=extra,
+            extra_names={"#g": guard_name}, extra_values=values,
+        )
+        if ok:
+            self._log.info("sweep_reset", resource_arn=item["resource_arn"],
+                           waste_type=item["waste_type"], from_status=from_status)
+        return ok
+
     # ----- reads -----
 
     def query_status(self, status, waste_type=None, region=None):

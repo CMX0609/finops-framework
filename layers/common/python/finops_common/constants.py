@@ -59,3 +59,27 @@ TAG_EXCLUDE = "finops-exclude"
 TAG_TEST = "finops-test"
 TAG_COST_CENTER = "CostCenter"
 DEFAULT_COST_CENTER = "unassigned"
+
+# ---------- Remediation (design document Sections 2.1 and 8, Phase 3) ----------
+MODE_DRY_RUN = "DRY_RUN"
+MODE_APPROVAL = "APPROVAL"
+MODE_ACTIVE = "ACTIVE"
+MODES = (MODE_DRY_RUN, MODE_APPROVAL, MODE_ACTIVE)
+
+SAFETY_LAB = "LAB"
+SAFETY_PRODUCTION = "PRODUCTION"
+SAFETY_FULL = "FULL"
+SAFETY_PROFILES = (SAFETY_LAB, SAFETY_PRODUCTION, SAFETY_FULL)
+
+# Planned actions (what the framework would do for a finding)
+ACTION_STOP = "stop"
+ACTION_TAG = "tag"
+ACTION_SNAPSHOT_AND_DELETE = "snapshot-and-delete"
+ACTION_RELEASE = "release"
+ACTION_ALERT_ONLY = "alert-only"
+DESTRUCTIVE_ACTIONS = frozenset({ACTION_SNAPSHOT_AND_DELETE, ACTION_RELEASE})
+
+# How a planned action may run under the current mode
+GATE_NONE = "none"          # alert only, nothing is claimed
+GATE_APPROVAL = "approval"  # claim, re-check, then send an approval request
+GATE_AUTO = "auto"          # claim, re-check, then act

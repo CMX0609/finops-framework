@@ -69,13 +69,13 @@ The AWS Config rule required-tags checks CostCenter on EC2 instances, EBS volume
 | Ec2ObservationHours | 168 | 1 | EC2 idle | One full week, so a weekly batch job is seen at least once before an instance is called idle |
 | RdsObservationHours | 168 | 1 | RDS idle | Same reasoning as EC2. Idle also needs maximum DatabaseConnections of 0 over the window |
 | RdsRecheckHours | 24 | 1 | RDS after a restart | AWS restarts a stopped RDS instance after 7 days. A full 168-hour window after every restart would leave it running and billing for another week, so a restarted instance the framework stopped is judged over 24 hours only |
-| EbsGraceDays | 14 | hour-scale | Unattached EBS volume | Survey question B1.2 split with no majority (three for 14 days, three for 7, two for 30+). 14 days is the longest value with more than one vote and sits inside the 30-day figure in IR Table 2 |
-| EipGraceDays | 7 | hour-scale | Unassociated Elastic IP | Releasing loses no data and a new address costs nothing to get, and 7 of 10 engineers in B1.1 would allow release without approval. A shorter grace than EBS matches that |
+| EbsGraceDays | 14 days | 1 hour | Unattached EBS volume | Survey question B1.2 split with no majority (three for 14 days, three for 7, two for 30+). 14 days is the longest value with more than one vote and sits inside the 30-day figure in IR Table 2 |
+| EipGraceDays | 7 days | 1 hour | Unassociated Elastic IP | Releasing loses no data and a new address costs nothing to get, and 7 of 10 engineers in B1.1 would allow release without approval. A shorter grace than EBS matches that |
 | RdsEscalateAfterStops | 3 | 3 (S4e runs with 1) | RDS idle across restarts | Three stop cycles is about three weeks of an instance coming back idle. After that, snapshot-and-delete is offered through approval instead of another stop |
 
-TEST sets every hour value to 1 (plan, global conventions). How TEST shortens EbsGraceDays and EipGraceDays is fixed when the remediator is built in Phase 3, and recorded here then.
+TEST sets every hour value to 1 (plan, global conventions). Decided 2026-11-25 (Step 3.1): under TEST, EbsGraceDays and EipGraceDays each count as 1 hour, following the same rule, and rejected_until uses the same value. A volume detected at 10:00 is then alerted at 10:15 and its approval request sent at 11:15, inside one session. This fills a gap the plan left open and is not a deviation.
 
-Approval links expire 72 hours after they are sent. A claim (IN_PROGRESS) older than 15 minutes is treated as a lost lease and returned to DETECTED by the sweep.
+Approval links expire 72 hours after they are sent (STANDARD). Under TEST they expire after 1 hour (Deviation D8), so the M3 timeout check finishes in one session. A claim (IN_PROGRESS) older than 15 minutes is treated as a lost lease and returned to DETECTED by the sweep, under both profiles.
 
 ---
 
@@ -364,10 +364,11 @@ The region loop in finops-common could also loop over AWS Organizations member a
 | D1 | AWS Organizations created (management account only), because IAM Identity Center permission sets need an organization instance | Accepted 2026-11-09 |
 | D2 | Cost allocation tags activated after the first foundation deploy, because AWS lists a tag key only once it is on a resource. Backfilled from 2026-11-01 | Closed 2026-11-22 |
 | D3 | AWSServiceRoleForConfig is not managed by finops-foundation. The recorder references it by ARN, after the first part 3 deploy deadlocked and the rollback kept the role | Accepted 2026-11-20 |
-| D4 | Resources that later phases create are referenced by ARNs built from their fixed names, because their foundation exports don't exist yet. Each switches to Fn::ImportValue or !GetAtt in the phase that creates it | Temporary, open since 2026-11-22. State table and status-index switched to Fn::ImportValue 2026-11-23 (Step 2.1c) |
+| D4 | Resources that later phases create are referenced by ARNs built from their fixed names, because their foundation exports don't exist yet. Each switches to Fn::ImportValue or !GetAtt in the phase that creates it | Temporary, open since 2026-11-22. State table and status-index switched to Fn::ImportValue 2026-11-23 (Step 2.1c). Reports bucket and finops-approvals topic switched 2026-11-25 (Step 3.2h) |
 | D5 | Budget recipient verified once through the emailed console link. AWS Budgets has required this for recipients added from 2026-09-30, and an unverified recipient gets no alerts. It is not an SNS subscription, so the CLI-only rule for SNS doesn't apply | Accepted 2026-11-22 |
 | D6 | M1's "anomaly monitor shows Active" is evidenced by a same-day LastEvaluatedDate and the monitor's month-to-date spend, because the console and API no longer expose a monitor status | Accepted 2026-11-22 |
 | D7 | finops-resource-state adds sort key waste_type to the plan's partition key resource_arn. Without it, two waste types on one resource (S1, S4) collide under attribute_not_exists and the second finding is lost, though Phase 5 scores them separately. finops-approvals gains a waste_type attribute so the remediator can rebuild the key | Accepted 2026-11-23 |
+| D8 | Under Profile=TEST, approval links expire after 1 hour instead of the plan's 72 hours. STANDARD keeps 72 hours. With 72 hours, the M3 check "an approval link that times out returns the record to DETECTED" could not finish in one session, and editing the expiry by hand would be weaker evidence. The value sits in settings.py beside the other TEST values; no template parameter is added | Accepted 2026-11-25 (TEST only) |
 
 ---
 
@@ -484,3 +485,31 @@ Code in src/scanner_tags/app.py. Same function settings as the other scanners. E
 | Cost (choice) | est_daily_cost_usd = 0, because tagging removes no spend and so adds nothing to the R13 recovery rate. The resource's own daily cost is stored as untagged_daily_cost_usd (spend with no owner) for the digest and the reporter. RDS cost is instance plus storage |
 
 Unit tests: tests/test_scanner_tags.py, 13 cases. They cover the tag rules (absent, blank, wrong case, present), the S5 shape across all four types plus the S1r root volume, tagging then RESOLVED, a terminated instance RESOLVED, an excluded resource, a failed region, and S1 recorded by both the EC2 and tag scanners as two records (D7 end to end).
+
+### 13.6 finops-common 1.1.0: remediation helpers (Phase 3, Step 3.3)
+
+Phase 3 adds to the layer without changing what the scanners do. The transition table is unchanged (23 pairs).
+
+| Module | Addition |
+| --- | --- |
+| constants | Modes (DRY_RUN, APPROVAL, ACTIVE), safety profiles (LAB, PRODUCTION, FULL), planned actions (stop, tag, snapshot-and-delete, release, alert-only) and gates (none, approval, auto) |
+| settings | MODE (default DRY_RUN, R1), SAFETY_PROFILE (default LAB), ALLOW_AUTO_DESTRUCTIVE (default false), validated like the others. ebs_grace and eip_grace (days, or 1 hour under TEST), approval_ttl (72 hours, or 1 hour under TEST: D8), claim_lease (15 minutes), claim_delay(waste_type) and reject_hold(waste_type) |
+| plans | plan_action(): Section 8 as a pure function. needs_alert() and is_due(): the alert and claim conditions of a scheduled run |
+| state | mark_alerted(), claim() and sweep() on StateStore, all through the existing conditional transition() |
+
+How the remediation helpers apply the plan. Where the plan doesn't say, the choice is marked as such.
+
+| Rule | Behaviour |
+| --- | --- |
+| Gate | Every planned action gets a gate: none (alert only, never claimed), approval (claim, re-check, request) or auto (claim, re-check, act). In DRY_RUN every gate is none, but the action still names what would follow, so the digest and the audit record can show it |
+| Mode table | Section 8 row by row. Instance-store roots and DNS-referenced addresses are alert only in every mode. A local-NVMe stop and the RDS escalation always need approval. ACTIVE runs delete and release on its own only with AllowAutoDestructive=true. Tagging runs at once in APPROVAL and ACTIVE |
+| SafetyProfile | PRODUCTION turns every delete and release into alert only, in every mode, because the role has no such permission. Under LAB, once the live re-check has read the tags, a destructive action on a resource without finops-test=true also becomes alert only (choice), so no approval request is sent for an action the role would refuse |
+| Alert timing (Step 3.1 reading) | A DETECTED record with no alerted_at is alerted on the next run. For EC2 and RDS, the threshold is already applied by the scanner (MATCH only after the observation window). EBS, EIP and untagged findings are alerted at once |
+| Claim timing (Step 3.1 reading) | claim_delay: EBS and EIP wait their grace period from first_seen, so their approval request goes out only after grace. EC2, RDS and untagged findings have no extra wait |
+| Rejection hold (choice) | reject_hold, the "type's grace period" in Section 7: EBS and EIP use their grace period, EC2 and RDS their observation window. Untagged findings never go through approval |
+| mark_alerted | DETECTED to DETECTED, setting alerted_at, conditioned on status and attribute_not_exists(alerted_at). Two concurrent runs can't alert the same finding twice |
+| claim | DETECTED to IN_PROGRESS with claimed_at, also conditioned on rejected_until being absent or past |
+| sweep | IN_PROGRESS with claimed_at older than 15 minutes, REJECTED past rejected_until, and PENDING_APPROVAL that has expired or whose token is gone from finops-approvals return to DETECTED. Each write is also conditioned on the attribute that made it due (claimed_at, rejected_until or approval_token), so a record refreshed in between is left alone. PENDING_APPROVAL loses approval_token and approval_expires_at. A failed token lookup skips the record and logs it; an error never resets anything. SNAPSHOT_PENDING is not swept, because step 5 handles every such record on every run |
+| REJECTED to DETECTED (choice) | alerted_at is kept, because Section 7 clears it on three other transitions only. The finding is not alerted again, but a new approval request goes out once it is due. rejected_until is kept as history; claim() only checks that it has passed |
+
+Unit tests: tests/test_common_settings.py (26 cases), tests/test_common_plans.py (32) and tests/test_common_state_remediator.py (15). They cover every cell of the Section 8 table, PRODUCTION and LAB behaviour, the TEST and STANDARD grace periods, the D8 link lifetime, a concurrent alert and a concurrent claim (one wins), a claim during a rejection, the 15-minute lease, a renewed lease left alone, rejection end, approval expiry, a missing token, and a failed token lookup that resets nothing.
