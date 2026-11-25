@@ -18,6 +18,8 @@ Description: >-
 # log group ARN now comes from !GetAtt ScannerEc2LogGroup.Arn. Step 2.4: the
 # same for finops-scanner-ebs. Step 2.5: finops-scanner-eip. Step 2.6:
 # finops-scanner-rds. Step 2.7: finops-scanner-tags.
+# Phase 3 (Step 3.2h): reports bucket and finops-approvals topic now imported
+# from ${FoundationStackName}-ReportsBucketArn and -ApprovalsTopicArn.
 
 Parameters:
   FoundationStackName:
@@ -602,13 +604,16 @@ Resources:
               - Sid: WriteFindings
                 Effect: Allow
                 Action: s3:PutObject
-                Resource: !Sub "arn:${AWS::Partition}:s3:::finops-reports-${AWS::AccountId}-${AWS::Region}/findings/*"
+                Resource: !Sub
+                  - "${ReportsBucketArn}/findings/*"
+                  - ReportsBucketArn:
+                      Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketArn"
               - Sid: PublishAlertsAndApprovals
                 Effect: Allow
                 Action: sns:Publish
                 Resource:
                   - Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
-                  - !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:finops-approvals"
+                  - Fn::ImportValue: !Sub "${FoundationStackName}-ApprovalsTopicArn"
               - Sid: ReadSigningKey
                 Effect: Allow
                 Action: secretsmanager:GetSecretValue
@@ -687,7 +692,10 @@ Resources:
               - Sid: WriteAnomalies
                 Effect: Allow
                 Action: s3:PutObject
-                Resource: !Sub "arn:${AWS::Partition}:s3:::finops-reports-${AWS::AccountId}-${AWS::Region}/anomalies/*"
+                Resource: !Sub
+                  - "${ReportsBucketArn}/anomalies/*"
+                  - ReportsBucketArn:
+                      Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketArn"
               - Sid: PublishAlerts
                 Effect: Allow
                 Action: sns:Publish
@@ -737,8 +745,14 @@ Resources:
                 Effect: Allow
                 Action: s3:PutObject
                 Resource:
-                  - !Sub "arn:${AWS::Partition}:s3:::finops-reports-${AWS::AccountId}-${AWS::Region}/costs/*"
-                  - !Sub "arn:${AWS::Partition}:s3:::finops-reports-${AWS::AccountId}-${AWS::Region}/dashboard/*"
+                  - !Sub
+                    - "${ReportsBucketArn}/costs/*"
+                    - ReportsBucketArn:
+                        Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketArn"
+                  - !Sub
+                    - "${ReportsBucketArn}/dashboard/*"
+                    - ReportsBucketArn:
+                        Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketArn"
               - Sid: PublishAlerts
                 Effect: Allow
                 Action: sns:Publish
