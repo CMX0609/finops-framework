@@ -31,5 +31,7 @@ confirm_changeset = true
 fail_on_empty_changeset = false
 # Profile=TEST during the build (Phases 2-3) so live checks finish in one
 # session; set back to STANDARD for the final deployment in Phase 4.
-parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"false\" Profile=\"TEST\" ScanRegions=\"ALL\""
+# Mode: DRY_RUN signed off in Step 3.4; APPROVAL from Step 3.5c (live approval
+# checks). Leaving Mode out falls back to the template default, DRY_RUN (R1).
+parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"false\" Profile=\"TEST\" ScanRegions=\"ALL\" Mode=\"APPROVAL\""
 tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""
