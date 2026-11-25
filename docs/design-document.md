@@ -243,6 +243,7 @@ One role per function, each trusting lambda.amazonaws.com only, names generated 
 | AnomalyProcessor | s3:PutObject anomalies/* (reports bucket); sns:Publish finops-alerts | Named resources only |
 | Reporter | ce:GetCostAndUsage; dynamodb:Query (state table and index); s3:PutObject costs/* and dashboard/*; sns:Publish finops-alerts | * for Cost Explorer, named resources otherwise |
 | SlackNotifier (EnableSlack) | secretsmanager:GetSecretValue finops/slack-webhook-?????? | Named secret only |
+| Scheduler (Step 3.4, not a function role) | lambda:InvokeFunction on the five scanners and finops-remediator. Trusts scheduler.amazonaws.com only, with aws:SourceAccount = this account | The six function ARNs only |
 | Every role | logs:CreateLogStream, PutLogEvents | Its own /aws/lambda/finops-* log group only |
 
 Choices inside the plan's wording, made in Step 1.14:
@@ -513,3 +514,32 @@ How the remediation helpers apply the plan. Where the plan doesn't say, the choi
 | REJECTED to DETECTED (choice) | alerted_at is kept, because Section 7 clears it on three other transitions only. The finding is not alerted again, but a new approval request goes out once it is due. rejected_until is kept as history; claim() only checks that it has passed |
 
 Unit tests: tests/test_common_settings.py (26 cases), tests/test_common_plans.py (32) and tests/test_common_state_remediator.py (15). They cover every cell of the Section 8 table, PRODUCTION and LAB behaviour, the TEST and STANDARD grace periods, the D8 link lifetime, a concurrent alert and a concurrent claim (one wins), a claim during a rejection, the 15-minute lease, a renewed lease left alone, rejection end, approval expiry, a missing token, and a failed token lookup that resets nothing.
+
+### 13.7 finops-remediator, schedules and alarms (Phase 3, Step 3.4: DRY_RUN)
+
+Code in src/remediator/app.py. Settings: 256 MB, 300 s (plan), python3.12 arm64, layer finops-common, role RemediatorRole, log group /aws/lambda/finops-remediator (30 days, created by the stack). Environment: MODE, SAFETY_PROFILE, ALLOW_AUTO_DESTRUCTIVE, the seven threshold parameters, ALERTS_TOPIC_ARN, AUDIT_BUCKET and REPORTS_BUCKET (all three imported from the foundation).
+
+| Step of a scheduled run | Behaviour in Step 3.4 |
+| --- | --- |
+| 1 Sweep | StateStore.sweep() with the 15-minute lease. The finops-approvals token check is passed in from Step 3.5. Each record it resets gets a findings line and an audit record (action sweep-reset) |
+| 2 Alert | Every DETECTED record with no alerted_at is marked with mark_alerted(). Only records this run won go into one digest email to finops-alerts, in every mode. Each entry shows resource ID, waste type, region, estimated monthly cost, mode and the action that would follow, with the reason and any warning. If the publish fails, this run's alerted_at values are removed again (conditional on the value it wrote) and the run fails, so the next run alerts them |
+| 3-5 Claim, act, finish | Not built yet. A deploy with Mode=APPROVAL or ACTIVE still alerts, logs mode_not_built and acts on nothing (choice: a half-built path can never touch a resource). An event from the approval handler is refused |
+| 6 Record | One JSON Lines file per run, always written, even when empty: findings/year=/month=/day=/run-<UTC time>-<run id>.jsonl. One JSON audit record per decision: remediation-audit/year=/month=/day=/<UTC time>-<run id>-<n>-<resource id>-<waste type>.json |
+
+| Item | Choice |
+| --- | --- |
+| Findings line | run_id, timestamp, resource_arn, resource_id, waste_type, region, status_before, status_after, action, planned_action, gate, mode, safety_profile, est_monthly_cost_usd, est_monthly_saving_usd. Saving is 0 until an action has removed the waste (R13) |
+| Audit record | The same decision fields plus actor (finops-remediator), trigger (schedule), profile, live_recheck (null: nothing is re-checked in DRY_RUN), before and after status, snapshot_id and a note. DRY_RUN decisions are recorded as action alert-only with planned_action set, which is what the IR's dry-run test reads |
+| Monthly cost | est_daily_cost_usd x 365 / 12 (prices.monthly_from_daily). For untagged findings the resource's own untagged_daily_cost_usd is shown, since the finding itself saves nothing |
+| Digest subject | "[finops] N new finding(s) - <MODE> (<SafetyProfile>)", cut to SNS's 100-character limit |
+
+Schedules (AWS::Scheduler::Schedule, framework stack): finops-scan-ec2, -ebs, -eip, -rds, -tags and finops-remediate. Timezone Asia/Kuala_Lumpur, flexible time window off. STANDARD: scanners cron(0 1 * * ? *), remediator cron(30 1 * * ? *). TEST: scanners cron(0 * * * ? *), remediator cron(15 * * * ? *). Input {"source": "schedule"}. The schedules use their own execution role (SchedulerRole, Section 9.1), which the service requires.
+
+| Retry setting (choice) | Value | Why |
+| --- | --- | --- |
+| Scheduler RetryPolicy | 2 attempts, events older than 900 s dropped | Retries only when the invoke call itself fails (for example throttling). Dropping after 15 minutes stops a late scanner run from landing after the remediator |
+| Lambda EventInvokeConfig on all six scheduled functions | MaximumRetryAttempts 0 | Scheduler invokes asynchronously, and Lambda would otherwise rerun a failed run twice. The next scheduled run is the retry, and the error alarm counts one failure per failed run |
+
+Alarms: finops-remediator-errors (AWS/Lambda Errors for finops-remediator, Sum over 300 s greater than 0) and finops-scanners-errors (metric math SUM(FILL(METRICS(), 0)) over the five scanners' Errors). Both notify finops-alerts and treat missing data as not breaching. Together they use 6 alarm metrics, inside the 10 free.
+
+Unit tests: tests/test_remediator.py, 18 cases. They cover the M3 DRY_RUN checks in moto: a finding reaches the digest once and not again on the next run; a finding that resolves and comes back is alerted again; two runs at once alert each finding once; every run writes a findings file, even an empty one; the findings line and audit record fields; a failed publish undoes alerted_at; DRY_RUN never claims a due finding; EXCLUDED and RESOLVED records are not alerted; the sweep resets a 15-minute-old claim and records it; APPROVAL and ACTIVE alert but act on nothing until Steps 3.5 and 3.6.

@@ -4,8 +4,9 @@ Description: >-
   finops-framework: everything that runs (Plan 6.0_Final). Safe to delete and
   redeploy. Phase 1 (Step 1.14): one IAM execution role per function, each
   trusting lambda.amazonaws.com only. Phase 2: finops-common layer and the
-  scanners. Schedules, approvals table, function URL and alarms are added in
-  Phases 3-4.
+  scanners. Phase 3: finops-remediator (Step 3.4, DRY_RUN), EventBridge
+  Scheduler schedules and the error alarms. Approvals table, approval handler,
+  anomaly processor and Slack follow in Steps 3.5-3.8.
 
 # Deviation D4 (temporary): resources that later phases create are referenced
 # by ARNs built from the plan's fixed names (!Sub), because their foundation
@@ -20,6 +21,8 @@ Description: >-
 # finops-scanner-rds. Step 2.7: finops-scanner-tags.
 # Phase 3 (Step 3.2h): reports bucket and finops-approvals topic now imported
 # from ${FoundationStackName}-ReportsBucketArn and -ApprovalsTopicArn.
+# Step 3.4: the finops-remediator log group ARN now comes from
+# !GetAtt RemediatorLogGroup.Arn.
 
 Parameters:
   FoundationStackName:
@@ -70,11 +73,37 @@ Parameters:
     Description: Hours a restarted RDS instance that the framework stopped is judged over (STANDARD 24; TEST forces 1).
     Default: 24
     MinValue: 1
+  Mode:
+    Type: String
+    Description: DRY_RUN (default, R1) alerts only. APPROVAL acts after an emailed approval. ACTIVE stops and tags on its own; delete and release still need approval unless AllowAutoDestructive=true.
+    AllowedValues: [DRY_RUN, APPROVAL, ACTIVE]
+    Default: DRY_RUN
+  AllowAutoDestructive:
+    Type: String
+    Description: true lets ACTIVE delete EBS volumes and release Elastic IPs without approval. RDS deletion always needs approval.
+    AllowedValues: ["true", "false"]
+    Default: "false"
+  EbsGraceDays:
+    Type: Number
+    Description: Days an unattached EBS volume waits after first_seen before it is claimed (R5; TEST counts it as 1 hour).
+    Default: 14
+    MinValue: 1
+  EipGraceDays:
+    Type: Number
+    Description: Days an unassociated Elastic IP waits after first_seen before it is claimed (R5; TEST counts it as 1 hour).
+    Default: 7
+    MinValue: 1
+  RdsEscalateAfterStops:
+    Type: Number
+    Description: Stop cycles after which an idle RDS instance gets a snapshot-and-delete request instead of another stop.
+    Default: 3
+    MinValue: 1
 
 Conditions:
   IsLab: !Equals [!Ref SafetyProfile, LAB]
   IsProduction: !Equals [!Ref SafetyProfile, PRODUCTION]
   SlackEnabled: !Equals [!Ref EnableSlack, "true"]
+  IsTest: !Equals [!Ref Profile, TEST]
 
 # Settings every framework function shares. Each function adds its own
 # memory, timeout, role and extra environment variables.
@@ -185,6 +214,8 @@ Resources:
       LoggingConfig:
         LogGroup: !Ref ScannerEc2LogGroup
         LogFormat: Text
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
       Environment:
         Variables:
           CPU_THRESHOLD: !Ref CpuThreshold
@@ -254,6 +285,8 @@ Resources:
       LoggingConfig:
         LogGroup: !Ref ScannerEbsLogGroup
         LogFormat: Text
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
       Environment:
         Variables:
           # Home-region Config rule whose result is stored as evidence (foundation.yaml)
@@ -327,6 +360,8 @@ Resources:
       LoggingConfig:
         LogGroup: !Ref ScannerEipLogGroup
         LogFormat: Text
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
 
   ScannerRdsRole:
     Type: AWS::IAM::Role
@@ -394,6 +429,8 @@ Resources:
       LoggingConfig:
         LogGroup: !Ref ScannerRdsLogGroup
         LogFormat: Text
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
       Environment:
         Variables:
           CPU_THRESHOLD: !Ref CpuThreshold
@@ -463,6 +500,8 @@ Resources:
       LoggingConfig:
         LogGroup: !Ref ScannerTagsLogGroup
         LogFormat: Text
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
       Environment:
         Variables:
           REQUIRED_TAG_KEY: CostCenter
@@ -624,7 +663,46 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-remediator:*"
+                Resource: !GetAtt RemediatorLogGroup.Arn
+
+  RemediatorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/finops-remediator
+      RetentionInDays: 30
+
+  RemediatorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: finops-remediator
+      Description: Scheduled run - sweep, alert digest, (claim, re-check, act from Steps 3.5-3.6), findings and audit records.
+      CodeUri: src/remediator/
+      Role: !GetAtt RemediatorRole.Arn
+      MemorySize: 256
+      Timeout: 300
+      LoggingConfig:
+        LogGroup: !Ref RemediatorLogGroup
+        LogFormat: Text
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Environment:
+        Variables:
+          MODE: !Ref Mode
+          SAFETY_PROFILE: !Ref SafetyProfile
+          ALLOW_AUTO_DESTRUCTIVE: !Ref AllowAutoDestructive
+          CPU_THRESHOLD: !Ref CpuThreshold
+          EC2_OBSERVATION_HOURS: !Ref Ec2ObservationHours
+          RDS_OBSERVATION_HOURS: !Ref RdsObservationHours
+          RDS_RECHECK_HOURS: !Ref RdsRecheckHours
+          EBS_GRACE_DAYS: !Ref EbsGraceDays
+          EIP_GRACE_DAYS: !Ref EipGraceDays
+          RDS_ESCALATE_AFTER_STOPS: !Ref RdsEscalateAfterStops
+          ALERTS_TOPIC_ARN:
+            Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
+          AUDIT_BUCKET:
+            Fn::ImportValue: !Sub "${FoundationStackName}-AuditBucketName"
+          REPORTS_BUCKET:
+            Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketName"
 
   # =====================================================================
   # Approval handler role (Phase 3). No ec2/rds actions and no access to
@@ -798,6 +876,247 @@ Resources:
                   - logs:PutLogEvents
                 Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-slack-notifier:*"
 
+  # =====================================================================
+  # EventBridge Scheduler (Phase 3, Step 3.4). Timezone Asia/Kuala_Lumpur.
+  # STANDARD: scanners daily 01:00, remediator 01:30. TEST: scanners hourly
+  # at minute 0, remediator hourly at minute 15, so it always runs after them.
+  # The role below is the schedules' execution role (Scheduler needs one);
+  # it may only invoke these six functions.
+  # =====================================================================
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: EventBridge Scheduler execution role (invokes the six scheduled finops functions only)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: finops-scheduler
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: InvokeScheduledFunctions
+                Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource:
+                  - !GetAtt ScannerEc2Function.Arn
+                  - !GetAtt ScannerEbsFunction.Arn
+                  - !GetAtt ScannerEipFunction.Arn
+                  - !GetAtt ScannerRdsFunction.Arn
+                  - !GetAtt ScannerTagsFunction.Arn
+                  - !GetAtt RemediatorFunction.Arn
+
+  ScanEc2Schedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: finops-scan-ec2
+      Description: Runs finops-scanner-ec2
+      ScheduleExpression: !If [IsTest, "cron(0 * * * ? *)", "cron(0 1 * * ? *)"]
+      ScheduleExpressionTimezone: Asia/Kuala_Lumpur
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      State: ENABLED
+      Target:
+        Arn: !GetAtt ScannerEc2Function.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"source": "schedule"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 900
+
+  ScanEbsSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: finops-scan-ebs
+      Description: Runs finops-scanner-ebs
+      ScheduleExpression: !If [IsTest, "cron(0 * * * ? *)", "cron(0 1 * * ? *)"]
+      ScheduleExpressionTimezone: Asia/Kuala_Lumpur
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      State: ENABLED
+      Target:
+        Arn: !GetAtt ScannerEbsFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"source": "schedule"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 900
+
+  ScanEipSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: finops-scan-eip
+      Description: Runs finops-scanner-eip
+      ScheduleExpression: !If [IsTest, "cron(0 * * * ? *)", "cron(0 1 * * ? *)"]
+      ScheduleExpressionTimezone: Asia/Kuala_Lumpur
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      State: ENABLED
+      Target:
+        Arn: !GetAtt ScannerEipFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"source": "schedule"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 900
+
+  ScanRdsSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: finops-scan-rds
+      Description: Runs finops-scanner-rds
+      ScheduleExpression: !If [IsTest, "cron(0 * * * ? *)", "cron(0 1 * * ? *)"]
+      ScheduleExpressionTimezone: Asia/Kuala_Lumpur
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      State: ENABLED
+      Target:
+        Arn: !GetAtt ScannerRdsFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"source": "schedule"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 900
+
+  ScanTagsSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: finops-scan-tags
+      Description: Runs finops-scanner-tags
+      ScheduleExpression: !If [IsTest, "cron(0 * * * ? *)", "cron(0 1 * * ? *)"]
+      ScheduleExpressionTimezone: Asia/Kuala_Lumpur
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      State: ENABLED
+      Target:
+        Arn: !GetAtt ScannerTagsFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"source": "schedule"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 900
+
+  RemediateSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: finops-remediate
+      Description: Runs finops-remediator after the scanners
+      ScheduleExpression: !If [IsTest, "cron(15 * * * ? *)", "cron(30 1 * * ? *)"]
+      ScheduleExpressionTimezone: Asia/Kuala_Lumpur
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      State: ENABLED
+      Target:
+        Arn: !GetAtt RemediatorFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"source": "schedule"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 900
+
+  # =====================================================================
+  # Error alarms (Phase 3). Lambda Errors above 0 -> finops-alerts. Skipped
+  # conditional writes are logged at INFO, never raised, so they don't count.
+  # 1 + 5 alarm metrics, inside the 10 free alarm metrics.
+  # =====================================================================
+  RemediatorErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: finops-remediator-errors
+      AlarmDescription: finops-remediator reported a Lambda error (failed or timed-out run).
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref RemediatorFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
+
+  ScannersErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: finops-scanners-errors
+      AlarmDescription: One of the five finops scanners reported a Lambda error (failed or timed-out run).
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
+      Metrics:
+        - Id: total
+          Label: Scanner errors
+          Expression: SUM(FILL(METRICS(), 0))
+          ReturnData: true
+        - Id: e1
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref ScannerEc2Function
+            Period: 300
+            Stat: Sum
+        - Id: e2
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref ScannerEbsFunction
+            Period: 300
+            Stat: Sum
+        - Id: e3
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref ScannerEipFunction
+            Period: 300
+            Stat: Sum
+        - Id: e4
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref ScannerRdsFunction
+            Period: 300
+            Stat: Sum
+        - Id: e5
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref ScannerTagsFunction
+            Period: 300
+            Stat: Sum
+
 Outputs:
   CommonLayerArn:
     Description: finops-common layer version ARN
@@ -808,6 +1127,15 @@ Outputs:
   ProfileDeployed:
     Description: Timing profile this stack was deployed with
     Value: !Ref Profile
+  ModeDeployed:
+    Description: Remediation mode this stack was deployed with
+    Value: !Ref Mode
+  RemediatorFunctionName:
+    Value: !Ref RemediatorFunction
+  SchedulerRoleName:
+    Value: !Ref SchedulerRole
+  SchedulerRoleArn:
+    Value: !GetAtt SchedulerRole.Arn
   ScannerEc2FunctionName:
     Value: !Ref ScannerEc2Function
   ScannerEbsFunctionName:

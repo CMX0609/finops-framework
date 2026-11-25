@@ -58,3 +58,9 @@ def test_unknown_prices_are_none():
 
 def test_rds_engine_lookup_is_case_insensitive():
     assert p.rds_hourly("us-east-1", "db.t3.micro", "MySQL") == 0.017
+
+
+def test_monthly_from_daily_reverses_daily_from_monthly():
+    from finops_common import prices
+    assert prices.monthly_from_daily(prices.daily_from_monthly(0.096)) == 0.096
+    assert prices.monthly_from_daily(None) is None

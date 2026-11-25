@@ -80,6 +80,11 @@ def daily_from_monthly(monthly):
     return None if monthly is None else round(monthly * 12 / 365, 6)
 
 
+def monthly_from_daily(daily):
+    """Back to a monthly figure for digests and findings: daily x 365 / 12, 4 places."""
+    return None if daily is None else round(float(daily) * 365 / 12, 4)
+
+
 # ---------- Lookups (None when the table has no price) ----------
 
 def ec2_hourly(region, instance_type):
