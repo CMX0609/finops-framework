@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 .env
 *.env
+# Scratch output from live checks (aws lambda invoke ... out.json, key.json, ...)
+/*.json

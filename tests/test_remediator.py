@@ -211,17 +211,17 @@ def test_sweep_runs_first_and_is_recorded(store, state_table, log, infra):
     assert summary["alerted"] == 0     # already alerted in this appearance
 
 
-@pytest.mark.parametrize("mode", ["APPROVAL", "ACTIVE"])
-def test_modes_not_built_yet_still_alert_but_never_act(store, state_table, log, infra, mode):
+def test_active_not_built_yet_still_alerts_but_never_acts(store, state_table, log, infra):
     put(state_table, INST, c.WASTE_UNTAGGED)
-    summary = run(store, log, infra, s=settings(MODE=mode))
+    summary = run(store, log, infra, s=settings(MODE="ACTIVE"))
     assert summary["alerted"] == 1 and summary["claimed"] == 0
     assert store.get(INST, c.WASTE_UNTAGGED)["status"] == c.DETECTED
     [msg] = digests(infra)
-    assert f"- {mode} (LAB)" in msg["Subject"]
+    assert "- ACTIVE (LAB)" in msg["Subject"]
 
 
-def test_handler_refuses_approval_events_until_step_3_5(monkeypatch):
-    monkeypatch.setenv("PROFILE", "TEST")
-    with pytest.raises(RuntimeError):
-        app.handler({"source": "approval-handler"}, SimpleNamespace(aws_request_id="abc"))
+def test_approval_mode_skips_tagging_until_step_3_6(store, state_table, log, infra):
+    put(state_table, INST, c.WASTE_UNTAGGED)
+    summary = run(store, log, infra, s=settings(MODE="APPROVAL"))
+    assert summary["alerted"] == 1 and summary["claimed"] == 0
+    assert store.get(INST, c.WASTE_UNTAGGED)["status"] == c.DETECTED

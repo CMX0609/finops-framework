@@ -22,7 +22,10 @@ Description: >-
 # Phase 3 (Step 3.2h): reports bucket and finops-approvals topic now imported
 # from ${FoundationStackName}-ReportsBucketArn and -ApprovalsTopicArn.
 # Step 3.4: the finops-remediator log group ARN now comes from
-# !GetAtt RemediatorLogGroup.Arn.
+# !GetAtt RemediatorLogGroup.Arn. Step 3.5: finops-approvals from
+# !GetAtt ApprovalsTable.Arn (remediator and approval handler roles).
+# Step 3.5b: approval handler log group from !GetAtt. The handler's
+# InvokeRemediator ARN stays a fixed name for good: !GetAtt would be circular.
 
 Parameters:
   FoundationStackName:
@@ -632,7 +635,7 @@ Resources:
                 Action:
                   - dynamodb:GetItem
                   - dynamodb:PutItem
-                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-approvals"
+                Resource: !GetAtt ApprovalsTable.Arn
               - Sid: WriteAuditRecords
                 Effect: Allow
                 Action: s3:PutObject
@@ -665,6 +668,25 @@ Resources:
                   - logs:PutLogEvents
                 Resource: !GetAtt RemediatorLogGroup.Arn
 
+  # finops-approvals (Phase 3, Step 3.5). Framework stack, no Retain: losing it
+  # in M4 is safe, because the sweep resets any PENDING_APPROVAL record whose
+  # token is gone. expires_at is epoch seconds: the handler compares it with the
+  # current time itself, and TTL deletion is housekeeping only.
+  ApprovalsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: finops-approvals
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: token
+          AttributeType: S
+      KeySchema:
+        - AttributeName: token
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
   RemediatorLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -675,7 +697,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: finops-remediator
-      Description: Scheduled run - sweep, alert digest, (claim, re-check, act from Steps 3.5-3.6), findings and audit records.
+      Description: Scheduled run (sweep, digest, claim, re-check, approval request) and approval decisions. Actions from Step 3.6.
       CodeUri: src/remediator/
       Role: !GetAtt RemediatorRole.Arn
       MemorySize: 256
@@ -703,6 +725,12 @@ Resources:
             Fn::ImportValue: !Sub "${FoundationStackName}-AuditBucketName"
           REPORTS_BUCKET:
             Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketName"
+          APPROVALS_TOPIC_ARN:
+            Fn::ImportValue: !Sub "${FoundationStackName}-ApprovalsTopicArn"
+          APPROVALS_TABLE: !Ref ApprovalsTable
+          SIGNING_KEY_SECRET_ARN:
+            Fn::ImportValue: !Sub "${FoundationStackName}-SigningKeySecretArn"
+          APPROVAL_URL: !GetAtt ApprovalHandlerFunctionUrl.FunctionUrl
 
   # =====================================================================
   # Approval handler role (Phase 3). No ec2/rds actions and no access to
@@ -730,7 +758,7 @@ Resources:
                 Action:
                   - dynamodb:GetItem
                   - dynamodb:UpdateItem
-                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/finops-approvals"
+                Resource: !GetAtt ApprovalsTable.Arn
               - Sid: ReadSigningKey
                 Effect: Allow
                 Action: secretsmanager:GetSecretValue
@@ -745,7 +773,39 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-approval-handler:*"
+                Resource: !GetAtt ApprovalHandlerLogGroup.Arn
+
+  ApprovalHandlerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/finops-approval-handler
+      RetentionInDays: 30
+
+  # Function URL with auth NONE (Plan 6.0_Final). SAM's FunctionUrlConfig adds
+  # the resource-policy statements a public URL needs: lambda:InvokeFunctionUrl
+  # (FunctionUrlAuthType NONE) and lambda:InvokeFunction (InvokedViaFunctionUrl).
+  # REMEDIATOR_FUNCTION is the fixed name, not !Ref: the remediator's
+  # APPROVAL_URL already depends on this function, so a !Ref would be circular.
+  ApprovalHandlerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: finops-approval-handler
+      Description: Approval links - GET shows a confirmation page, POST verifies the HMAC, consumes the token once and hands the decision to finops-remediator.
+      CodeUri: src/approval_handler/
+      Role: !GetAtt ApprovalHandlerRole.Arn
+      MemorySize: 128
+      Timeout: 10
+      LoggingConfig:
+        LogGroup: !Ref ApprovalHandlerLogGroup
+        LogFormat: Text
+      FunctionUrlConfig:
+        AuthType: NONE
+      Environment:
+        Variables:
+          APPROVALS_TABLE: !Ref ApprovalsTable
+          SIGNING_KEY_SECRET_ARN:
+            Fn::ImportValue: !Sub "${FoundationStackName}-SigningKeySecretArn"
+          REMEDIATOR_FUNCTION: finops-remediator
 
   # =====================================================================
   # Anomaly processor role (Phase 3). anomalies/ in the reports bucket and
@@ -1132,6 +1192,13 @@ Outputs:
     Value: !Ref Mode
   RemediatorFunctionName:
     Value: !Ref RemediatorFunction
+  ApprovalHandlerFunctionName:
+    Value: !Ref ApprovalHandlerFunction
+  ApprovalUrl:
+    Description: finops-approval-handler function URL (approval links are built on it)
+    Value: !GetAtt ApprovalHandlerFunctionUrl.FunctionUrl
+  ApprovalsTableName:
+    Value: !Ref ApprovalsTable
   SchedulerRoleName:
     Value: !Ref SchedulerRole
   SchedulerRoleArn:

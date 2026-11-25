@@ -365,7 +365,7 @@ The region loop in finops-common could also loop over AWS Organizations member a
 | D1 | AWS Organizations created (management account only), because IAM Identity Center permission sets need an organization instance | Accepted 2026-11-09 |
 | D2 | Cost allocation tags activated after the first foundation deploy, because AWS lists a tag key only once it is on a resource. Backfilled from 2026-11-01 | Closed 2026-11-22 |
 | D3 | AWSServiceRoleForConfig is not managed by finops-foundation. The recorder references it by ARN, after the first part 3 deploy deadlocked and the rollback kept the role | Accepted 2026-11-20 |
-| D4 | Resources that later phases create are referenced by ARNs built from their fixed names, because their foundation exports don't exist yet. Each switches to Fn::ImportValue or !GetAtt in the phase that creates it | Temporary, open since 2026-11-22. State table and status-index switched to Fn::ImportValue 2026-11-23 (Step 2.1c). Reports bucket and finops-approvals topic switched 2026-11-25 (Step 3.2h) |
+| D4 | Resources that later phases create are referenced by ARNs built from their fixed names, because their foundation exports don't exist yet. Each switches to Fn::ImportValue or !GetAtt in the phase that creates it | Temporary, open since 2026-11-22. State table and status-index switched to Fn::ImportValue 2026-11-23 (Step 2.1c). Reports bucket and finops-approvals topic switched 2026-11-25 (Step 3.2h). finops-remediator log group (Step 3.4), finops-approvals table (Step 3.5a) and finops-approval-handler log group (Step 3.5b) switched to !GetAtt 2026-11-25. The approval handler's InvokeRemediator resource stays the fixed function name for good, because !GetAtt would be circular (the remediator's APPROVAL_URL depends on the handler) |
 | D5 | Budget recipient verified once through the emailed console link. AWS Budgets has required this for recipients added from 2026-09-30, and an unverified recipient gets no alerts. It is not an SNS subscription, so the CLI-only rule for SNS doesn't apply | Accepted 2026-11-22 |
 | D6 | M1's "anomaly monitor shows Active" is evidenced by a same-day LastEvaluatedDate and the monitor's month-to-date spend, because the console and API no longer expose a monitor status | Accepted 2026-11-22 |
 | D7 | finops-resource-state adds sort key waste_type to the plan's partition key resource_arn. Without it, two waste types on one resource (S1, S4) collide under attribute_not_exists and the second finding is lost, though Phase 5 scores them separately. finops-approvals gains a waste_type attribute so the remediator can rebuild the key | Accepted 2026-11-23 |
@@ -543,3 +543,53 @@ Schedules (AWS::Scheduler::Schedule, framework stack): finops-scan-ec2, -ebs, -e
 Alarms: finops-remediator-errors (AWS/Lambda Errors for finops-remediator, Sum over 300 s greater than 0) and finops-scanners-errors (metric math SUM(FILL(METRICS(), 0)) over the five scanners' Errors). Both notify finops-alerts and treat missing data as not breaching. Together they use 6 alarm metrics, inside the 10 free.
 
 Unit tests: tests/test_remediator.py, 18 cases. They cover the M3 DRY_RUN checks in moto: a finding reaches the digest once and not again on the next run; a finding that resolves and comes back is alerted again; two runs at once alert each finding once; every run writes a findings file, even an empty one; the findings line and audit record fields; a failed publish undoes alerted_at; DRY_RUN never claims a due finding; EXCLUDED and RESOLVED records are not alerted; the sweep resets a 15-minute-old claim and records it; APPROVAL and ACTIVE alert but act on nothing until Steps 3.5 and 3.6.
+
+### 13.8 Approval tokens, finops-approvals and the live re-check (Phase 3, Step 3.5a)
+
+finops-common 1.2.0 adds tokens and approvals. The remediator gains recheck.py. Nothing here acts on a resource.
+
+| Item | Behaviour |
+| --- | --- |
+| Token | secrets.token_urlsafe(24): 32 URL-safe characters, 192 random bits. Signature: HMAC-SHA256 of the token with finops/approval-signing-key, base64url without padding. The link is <function URL>/?t=<token>&s=<signature>. verify() uses a constant-time compare and treats empty input as invalid |
+| Signing key | Read once per container from Secrets Manager and cached. The remediator reads it to sign, the approval handler to verify. Never edited, so links already sent stay valid |
+| finops-approvals table | Framework stack, on-demand, partition key token, no Retain. Attributes resource_arn, waste_type (D7), action, expires_at (epoch seconds, also the TTL attribute), expires_at_iso, created_at, used. TTL is housekeeping only. Losing the table in M4 is safe because the sweep resets any PENDING_APPROVAL record whose token is gone |
+| create | PutItem with attribute_not_exists(token), used = false |
+| consume | UpdateItem SET used = true, used_at, conditioned on attribute_exists(token) AND used = false AND expires_at > now. On a failed condition the item is read again to report already-used, expired or missing. Only a consumed token can reach the remediator, so a second click or a late click changes nothing |
+| Re-check results | The scanners' rules (Sections 13.1-13.5) run against one resource just before any action. MATCH lets the action or request go ahead. CLEAR resolves the record. UNKNOWN returns it to DETECTED with no action |
+| Re-check per type | ebs-unattached: still available. eip-unassociated: still no AssociationId, Route 53 read again for an A record (a failed read is UNKNOWN, because the address can't be shown to be unreferenced). ec2-idle: running, average CPU under threshold over Ec2ObservationHours with at least half the periods present. rds-idle: available, 0 connections and CPU under threshold over RdsObservationHours, or RdsRecheckHours once stop_cycles > 0. untagged: CostCenter still absent or blank |
+| Errors (choice) | A not-found error is CLEAR (the resource is gone). Any other AWS error, a transitional state, or missing metrics is UNKNOWN |
+| Exclusion (choice) | A resource found tagged finops-exclude=true at re-check time is UNKNOWN: no action, and the next scan records it as EXCLUDED. The role's explicit deny is the second guard |
+| Test tag | The re-check returns the resource's live tags, so plan_action() can apply the LAB rule (Section 13.6) |
+
+Unit tests: tests/test_common_tokens.py (10 cases), tests/test_common_approvals.py (5) and tests/test_remediator_recheck.py (26). The approvals test table is built from template.yaml's own ApprovalsTable definition. They cover signing and tampering, a link round trip, key caching, a double consume, an expired consume, an unknown token, and for each waste type MATCH, CLEAR and UNKNOWN, including metrics withheld (the M3 UNKNOWN check), an attached volume (the M3 attach-then-approve check), a DNS-referenced address, a failed Route 53 read, the RdsRecheckHours window after a stop, and a resource that became excluded.
+
+### 13.9 APPROVAL path and finops-approval-handler (Phase 3, Step 3.5b)
+
+Steps 3 and 4 of a scheduled run, and the decision run, in src/remediator/app.py. Nothing in this step changes a resource: the actions arrive in Step 3.6.
+
+| Step | Behaviour |
+| --- | --- |
+| Claim | Mode APPROVAL only (ACTIVE is refused with mode_not_built until Step 3.6). Each DETECTED record whose planned action has gate approval and is_due() is moved to IN_PROGRESS with claim(). Findings with gate auto (tagging) are skipped and logged as auto_actions_not_built until Step 3.6 |
+| Re-check | live.recheck() (Section 13.8). CLEAR: IN_PROGRESS to RESOLVED, consecutive_hits 0. UNKNOWN: back to DETECTED, nothing done. MATCH: plan_action() again with the live tags and the live dns_referenced |
+| Alert-only at re-check (choice) | If the live result turns the action into alert-only (LAB and no finops-test=true, or an A record now points at the address), the record returns to DETECTED with hold_until = now + reject_hold(waste type) and hold_reason. is_due() skips it until the hold passes, so it isn't claimed and re-checked every hour |
+| Request order (choice) | Token into finops-approvals, approval email to finops-approvals, then one state write IN_PROGRESS to PENDING_APPROVAL setting approval_token and approval_expires_at (now + 72 h, or 1 h under TEST: D8). Emailing before the state write means a failed email leaves no record waiting on a link nobody received: the claim is given back (DETECTED) and the run fails, so the error alarm fires. If the state write loses its lease instead, the link is refused later, because the record doesn't carry the token |
+| Approval email | Subject "[finops] Approval needed: <action> <resource id>". Resource, waste type, region, action, reason, re-check result, estimated monthly cost, mode and safety profile, any warning, the link, and its expiry. It says that opening the link changes nothing and that the resource is re-checked again before any action. Sent to finops-approvals only, never to finops-alerts or Slack |
+| Decision run | Event {"source": "approval-handler", "token", "decision"}. Refused unless the token exists, is marked used (consumed by the handler), and the record is PENDING_APPROVAL with the same approval_token. Reject: PENDING_APPROVAL to REJECTED, rejected_until = now + reject_hold, token attributes removed. Approve: PENDING_APPROVAL to IN_PROGRESS with claimed_at, then the same re-check. Both writes are also conditioned on approval_token = the token. A refused decision on an existing record is audited as decision-ignored |
+| Records | Decision runs write decision-<time>-<run id>.jsonl under findings/ and their audit records with trigger approval-handler. No digest |
+
+finops-approval-handler (src/approval_handler/app.py): 128 MB, 10 s, python3.12 arm64, layer finops-common, role ApprovalHandlerRole, log group /aws/lambda/finops-approval-handler (30 days). Function URL with AuthType NONE through SAM FunctionUrlConfig. SAM adds both resource-policy statements AWS now requires for a public URL: lambda:InvokeFunctionUrl with FunctionUrlAuthType NONE, and lambda:InvokeFunction with InvokedViaFunctionUrl true. Environment: APPROVALS_TABLE, SIGNING_KEY_SECRET_ARN, REMEDIATOR_FUNCTION.
+
+| Request | Response |
+| --- | --- |
+| GET with a valid signature | 200 confirmation page: resource, waste type, action, expiry and ARN, with Approve and Reject buttons that POST the token, signature and decision. Changes nothing |
+| GET or POST with a bad or missing signature | 403. Nothing read beyond the signature check |
+| Valid signature, unknown token | 404. The framework may have been redeployed; a new request follows when the finding is due |
+| Token already used | 409 "Already decided" |
+| Past expires_at | 410 "This link has expired". Nothing changed |
+| POST approve or reject | consume() flips used once; then the remediator is invoked asynchronously (InvocationType Event) and the page says what happens next. If the invoke fails, 502: the token is spent, nothing changed, and the sweep resets the record when the link expires |
+| POST with any other decision | 400, token not consumed |
+| Any other method | 405 |
+
+Every page is static HTML with escaped values, no scripts or external resources, and headers Cache-Control no-store, Referrer-Policy no-referrer, X-Frame-Options DENY and X-Content-Type-Options nosniff. The token stays out of the Referer header. Logs carry only the first 6 characters of a token.
+
+Unit tests: tests/test_remediator_approval.py (19 cases) and tests/test_approval_handler.py (16). They cover: a signed request and its email; DRY_RUN never requesting; grace; re-check CLEAR, UNKNOWN and alert-only with the hold; a DNS-referenced address; a failed request; timeout then a fresh request; a deleted token; reject and its hold; approve after the volume was attached (RESOLVED, no action); refused decisions; GET changes nothing; bad signatures; unknown, used and expired tokens; double click; late click; base64 bodies; invoke failure; HTML escaping.

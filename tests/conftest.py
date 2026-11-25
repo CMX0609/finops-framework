@@ -35,6 +35,11 @@ def foundation_resource(logical_id):
     return template["Resources"][logical_id]
 
 
+def framework_resource(logical_id):
+    template = yaml.load((REPO / "template.yaml").read_text(encoding="utf-8"), Loader=_CfnLoader)
+    return template["Resources"][logical_id]
+
+
 @pytest.fixture(autouse=True)
 def aws_env(monkeypatch):
     """Fake credentials, home region, and no SSO profile, so nothing reaches AWS."""
@@ -72,6 +77,21 @@ def state_table(aws):
         AttributeDefinitions=props["AttributeDefinitions"],
         KeySchema=props["KeySchema"],
         GlobalSecondaryIndexes=props["GlobalSecondaryIndexes"],
+    )
+    table.wait_until_exists()
+    return table
+
+
+@pytest.fixture
+def approvals_table(aws):
+    """finops-approvals built from template.yaml's ApprovalsTable."""
+    props = framework_resource("ApprovalsTable")["Properties"]
+    ddb = boto3.resource("dynamodb", region_name=HOME_REGION)
+    table = ddb.create_table(
+        TableName=props["TableName"],
+        BillingMode=props["BillingMode"],
+        AttributeDefinitions=props["AttributeDefinitions"],
+        KeySchema=props["KeySchema"],
     )
     table.wait_until_exists()
     return table

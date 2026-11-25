@@ -12,6 +12,8 @@ Modules:
     state      transition table and conditional writes to finops-resource-state,
                plus the remediator's alert, claim and sweep writes (Phase 3)
     plans      mode table (design document Section 8): planned action and gate
+    tokens     approval tokens: random ID + HMAC-SHA256 signature, signing-key cache
+    approvals  finops-approvals: create, get, exists, one-time consume
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"

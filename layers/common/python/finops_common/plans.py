@@ -117,7 +117,12 @@ def claim_after(record, settings):
 
 
 def is_due(record, settings, now, plan=None):
-    """Step 3: DETECTED, the planned action can run, grace passed, no active rejection."""
+    """Step 3: DETECTED, the planned action can run, grace passed, no active rejection.
+
+    hold_until is set when a live re-check turned the action into alert-only
+    (for example LAB and no finops-test=true tag), so the record is not claimed
+    again every run; it is looked at again once the hold has passed.
+    """
     if record.get("status") != c.DETECTED:
         return False
     plan = plan or plan_action(record, settings)
@@ -127,5 +132,8 @@ def is_due(record, settings, now, plan=None):
         return False
     rejected_until = record.get("rejected_until")
     if rejected_until and now < parse_iso(rejected_until):
+        return False
+    hold_until = record.get("hold_until")
+    if hold_until and now < parse_iso(hold_until):
         return False
     return True

@@ -137,3 +137,10 @@ def test_alert_only_and_non_detected_are_never_due():
     assert not is_due(EC2_ISTORE, s, T0 + dt.timedelta(days=1))
     assert not is_due(EIP_DNS, s, T0 + dt.timedelta(days=1))
     assert not is_due({**EC2, "status": c.IN_PROGRESS}, s, T0 + dt.timedelta(days=1))
+
+
+def test_hold_until_blocks_claim_until_it_passes():
+    s = settings("APPROVAL")
+    r = {**EBS, "hold_until": iso(T0 + dt.timedelta(hours=3))}
+    assert not is_due(r, s, T0 + dt.timedelta(hours=2))
+    assert is_due(r, s, T0 + dt.timedelta(hours=3))
