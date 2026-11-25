@@ -5,11 +5,17 @@ Description: >-
   Phase 1, parts 1-3: alert topics, anomaly subscription, budget, signing key,
   audit bucket, CloudTrail trail, AWS Config recorder and rules.
   Phase 2: finops-resource-state table (Deviation D7, sort key waste_type).
+  Phase 3: reports bucket (findings/, anomalies/) and finops-approvals topic.
 
 Parameters:
   AlertEmail:
     Type: String
     Description: Receives finops-alerts (findings, digests, weekly summary) and budget alerts.
+    AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+    ConstraintDescription: Must be a valid email address.
+  ApproverEmail:
+    Type: String
+    Description: Receives finops-approvals (approval links only). Approval links never go to Slack.
     AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
     ConstraintDescription: Must be a valid email address.
   CreateAccountWide:
@@ -68,6 +74,20 @@ Resources:
       TopicArn: !Ref AlertsTopic
       Protocol: email
       Endpoint: !Ref AlertEmail
+
+  # ---------- Approvals topic (Phase 3). Approver email only, never Slack ----------
+  ApprovalsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: finops-approvals
+      DisplayName: FinOps Approvals
+
+  ApprovalsEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref ApprovalsTopic
+      Protocol: email
+      Endpoint: !Ref ApproverEmail
 
   # ---------- Raw anomaly topic (Cost Anomaly Detection publishes here) ----------
   AnomalyRawTopic:
@@ -259,6 +279,36 @@ Resources:
               Resource: !Sub "${AuditBucket.Arn}/remediation-audit/*"
             - !Ref AWS::NoValue
 
+  # ---------- Reports bucket (Phase 3 writers: findings/ remediator,
+  # anomalies/ anomaly processor; Phase 4: costs/ and dashboard/ reporter).
+  # Listed in the plan's Phase 4 table; created now because Phase 3 writes to it.
+  ReportsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "finops-reports-${AWS::AccountId}-${AWS::Region}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-noncurrent-30d
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+
   # ---------- CloudTrail (the only trail, so management events stay free) ----------
   Trail:
     Type: AWS::CloudTrail::Trail
@@ -445,3 +495,18 @@ Outputs:
     Value: !GetAtt ResourceStateTable.Arn
     Export:
       Name: !Sub "${AWS::StackName}-StateTableArn"
+  ReportsBucketName:
+    Description: Reports bucket (findings/, anomalies/, costs/, dashboard/)
+    Value: !Ref ReportsBucket
+    Export:
+      Name: !Sub "${AWS::StackName}-ReportsBucketName"
+  ReportsBucketArn:
+    Description: Reports bucket ARN
+    Value: !GetAtt ReportsBucket.Arn
+    Export:
+      Name: !Sub "${AWS::StackName}-ReportsBucketArn"
+  ApprovalsTopicArn:
+    Description: ARN of finops-approvals
+    Value: !Ref ApprovalsTopic
+    Export:
+      Name: !Sub "${AWS::StackName}-ApprovalsTopicArn"

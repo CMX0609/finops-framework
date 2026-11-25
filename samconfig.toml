@@ -13,7 +13,7 @@ resolve_s3 = true
 capabilities = "CAPABILITY_IAM"
 confirm_changeset = true
 fail_on_empty_changeset = false
-parameter_overrides = "AlertEmail=\"chaimx94666@gmail.com\" CreateAccountWide=\"true\" CreateAnomalyMonitor=\"false\" ExistingMonitorArn=\"arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6\" ProtectAuditRecords=\"true\" CreateConfigRecorder=\"true\""
+parameter_overrides = "AlertEmail=\"chaimx94666@gmail.com\" ApproverEmail=\"diona4800@gmail.com\" CreateAccountWide=\"true\" CreateAnomalyMonitor=\"false\" ExistingMonitorArn=\"arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6\" ProtectAuditRecords=\"true\" CreateConfigRecorder=\"true\""
 tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""
 
 # ---------------------------------------------------------------

@@ -93,16 +93,20 @@ printf '%-20s %s\n' "SafetyProfile" \
 # SNS needs every new email subscription confirmed once (the only manual
 # step R10 allows). Confirm with:
 #   aws sns confirm-subscription --topic-arn <arn> --token <token> --authenticate-on-unsubscribe true
-log "Checking email subscriptions on finops-alerts"
-ALERTS_ARN="$(awsq cloudformation describe-stacks --stack-name "$FOUNDATION_STACK" \
-  --query "Stacks[0].Outputs[?OutputKey=='AlertsTopicArn'].OutputValue")"
-PENDING="$(awsq sns list-subscriptions-by-topic --topic-arn "$ALERTS_ARN" \
-  --query "length(Subscriptions[?SubscriptionArn=='PendingConfirmation'])")"
-if [[ "$PENDING" != "0" ]]; then
-  echo "WARNING: $PENDING subscription(s) on finops-alerts awaiting confirmation."
-  echo "Confirm through the CLI with the token from the email, never by clicking the link."
-else
-  echo "All finops-alerts subscriptions confirmed."
-fi
+for OUT in AlertsTopicArn ApprovalsTopicArn; do
+  TOPIC_ARN="$(awsq cloudformation describe-stacks --stack-name "$FOUNDATION_STACK" \
+    --query "Stacks[0].Outputs[?OutputKey=='$OUT'].OutputValue")"
+  [[ -n "$TOPIC_ARN" && "$TOPIC_ARN" != "None" ]] || continue
+  TOPIC_NAME="${TOPIC_ARN##*:}"
+  log "Checking email subscriptions on $TOPIC_NAME"
+  PENDING="$(awsq sns list-subscriptions-by-topic --topic-arn "$TOPIC_ARN" \
+    --query "length(Subscriptions[?SubscriptionArn=='PendingConfirmation'])")"
+  if [[ "$PENDING" != "0" ]]; then
+    echo "WARNING: $PENDING subscription(s) on $TOPIC_NAME awaiting confirmation."
+    echo "Confirm through the CLI with the token from the email, never by clicking the link."
+  else
+    echo "All $TOPIC_NAME subscriptions confirmed."
+  fi
+done
 
 log "Done."
