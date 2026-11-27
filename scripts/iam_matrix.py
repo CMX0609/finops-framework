@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-Least-privilege matrix for the finops-framework IAM roles (Plan 6.0_Final, M1).
+Least-privilege matrix for the finops-framework IAM roles (Plan 6.0_Final, M1;
+extended in Step 3.6g with SchedulerRole and the approval handler's function-URL
+era cases, closing open issue 13).
 
 Runs every role through the IAM policy simulator (SimulatePrincipalPolicy,
 the API behind `aws iam simulate-principal-policy`) with a list of calls that
@@ -45,6 +47,7 @@ ROLE_KEYS = {
     "AnomalyProcessor": "AnomalyProcessorRoleArn",
     "Reporter": "ReporterRoleArn",
     "SlackNotifier": "SlackNotifierRoleArn",
+    "Scheduler": "SchedulerRoleArn",
 }
 
 LOG_GROUPS = {
@@ -90,6 +93,10 @@ def build_cases(acct, region, fnd):
     signing = fnd["SigningKeySecretArn"]
     slack = f"arn:aws:secretsmanager:{r}:{acct}:secret:finops/slack-webhook-AbC123"
     remediator_fn = f"arn:aws:lambda:{r}:{acct}:function:finops-remediator"
+    handler_fn = f"arn:aws:lambda:{r}:{acct}:function:finops-approval-handler"
+    scheduled_fns = [f"arn:aws:lambda:{r}:{acct}:function:{n}" for n in (
+        "finops-scanner-ec2", "finops-scanner-ebs", "finops-scanner-eip",
+        "finops-scanner-rds", "finops-scanner-tags", "finops-remediator")]
     other_fn = f"arn:aws:lambda:{r}:{acct}:function:not-a-finops-function"
     rule = f"arn:aws:config:{r}:{acct}:config-rule/config-rule-abc123"
     zone = "arn:aws:route53:::hostedzone/Z0123456789ABCDEFGHIJ"
@@ -177,6 +184,15 @@ def build_cases(acct, region, fnd):
     add(m, "rds:StopDBInstance", db, ALLOW)
     add(m, "rds:CreateDBSnapshot", dbsnap, ALLOW)
     add(m, "rds:AddTagsToResource", db, ALLOW)
+    # Step 3.6: CreateSnapshot also authorizes the new snapshot; DeleteDBInstance
+    # with a final snapshot needs rds:CreateDBSnapshot on the db and
+    # rds:AddTagsToResource on the snapshot (CopyTagsToSnapshot)
+    add(m, "ec2:CreateSnapshot", snap, ALLOW)
+    add(m, "rds:CreateDBSnapshot", db, ALLOW)
+    add(m, "rds:AddTagsToResource", dbsnap, ALLOW)
+    add(m, "dynamodb:UpdateItem", approvals_t, DENY)
+    add(m, "dynamodb:DeleteItem", approvals_t, DENY)
+    add(m, "lambda:InvokeFunction", remediator_fn, DENY)
     # Never: terminate
     add(m, "ec2:TerminateInstances", inst, DENY)
     add(m, "ec2:TerminateInstances", inst, DENY, TEST)
@@ -238,6 +254,15 @@ def build_cases(acct, region, fnd):
     add(h, "lambda:InvokeFunction", remediator_fn, ALLOW)
     add(h, "lambda:InvokeFunction", other_fn, DENY)
     add(h, "sns:Publish", alerts, DENY)
+    # Function-URL era (Step 3.5b): the handler never reads or writes the state
+    # table, never calls itself or a URL, and writes no S3 records
+    add(h, "dynamodb:GetItem", state, DENY)
+    add(h, "dynamodb:Query", index, DENY)
+    add(h, "lambda:InvokeFunction", handler_fn, DENY)
+    add(h, "lambda:InvokeFunctionUrl", handler_fn, DENY)
+    add(h, "lambda:InvokeFunctionUrl", remediator_fn, DENY)
+    add(h, "s3:PutObject", f"{audit}/remediation-audit/x.json", DENY)
+    add(h, "s3:PutObject", f"{reports}/findings/year=2026/month=11/day=22/run.jsonl", DENY)
     own_logs(h)
 
     # ---------------- Anomaly processor ----------------
@@ -270,6 +295,27 @@ def build_cases(acct, region, fnd):
     add(n, "secretsmanager:GetSecretValue", signing, DENY)
     add(n, "sns:Publish", alerts, DENY)
     own_logs(n)
+
+    # ---------------- Scheduler (EventBridge Scheduler execution role) ----------------
+    # Invokes the five scanners and the remediator only (Step 3.4).
+    # It has no log group of its own, so own_logs() does not apply.
+    c = "Scheduler"
+    for fn in scheduled_fns:
+        add(c, "lambda:InvokeFunction", fn, ALLOW)
+    add(c, "lambda:InvokeFunction", handler_fn, DENY)
+    add(c, "lambda:InvokeFunction", other_fn, DENY)
+    add(c, "lambda:InvokeFunctionUrl", handler_fn, DENY)
+    no_resource_writes(c)
+    add(c, "ec2:DescribeInstances", "*", DENY)
+    add(c, "rds:DescribeDBInstances", "*", DENY)
+    add(c, "dynamodb:GetItem", state, DENY)
+    add(c, "dynamodb:PutItem", state, DENY)
+    add(c, "dynamodb:UpdateItem", state, DENY)
+    add(c, "dynamodb:PutItem", approvals_t, DENY)
+    add(c, "s3:PutObject", f"{audit}/remediation-audit/x.json", DENY)
+    add(c, "sns:Publish", alerts, DENY)
+    add(c, "secretsmanager:GetSecretValue", signing, DENY)
+    add(c, "logs:PutLogEvents", log("Remediator"), DENY)
 
     return cases
 
