@@ -64,3 +64,30 @@ def test_monthly_from_daily_reverses_daily_from_monthly():
     from finops_common import prices
     assert prices.monthly_from_daily(prices.daily_from_monthly(0.096)) == 0.096
     assert prices.monthly_from_daily(None) is None
+
+
+# ---------- Savings (Section 10, Step 3.6) ----------
+
+def test_saving_from_stop_is_instance_hours_only():
+    # t3.micro, Singapore: est_daily_cost_usd from the scanner, back to 0.0132 x 730
+    assert p.saving_stop(p.daily_from_monthly(0.0132 * 730)) == pytest.approx(9.636)
+    assert p.saving_stop(None) is None
+
+
+def test_saving_from_ebs_delete_subtracts_the_snapshot_kept():
+    from decimal import Decimal
+    assert p.saving_ebs_delete("ap-southeast-1", "gp3", 1) == pytest.approx(0.046)       # 0.096 - 0.050
+    assert p.saving_ebs_delete("us-east-1", "gp3", Decimal("20")) == pytest.approx(0.60)  # 1.60 - 1.00
+    assert p.saving_ebs_delete("ap-southeast-1", "sc1", 1) == 0.0                         # never negative
+    assert p.saving_ebs_delete("eu-west-1", "gp3", 1) is None
+
+
+def test_saving_from_eip_release_is_the_public_ipv4_charge():
+    assert p.saving_eip_release("ap-southeast-1") == pytest.approx(3.65)
+    assert p.saving_eip_release("eu-west-1") is None
+
+
+def test_saving_from_rds_delete_is_instance_plus_storage_minus_final_snapshot():
+    # 0.025 x 730 + 0.138 x 20 - 0.095 x 20
+    assert p.saving_rds_delete("ap-southeast-1", "db.t4g.micro", "postgres", "gp2", 20) == pytest.approx(19.11)
+    assert p.saving_rds_delete("ap-southeast-1", "db.r6g.large", "postgres", "gp2", 20) is None

@@ -211,17 +211,14 @@ def test_sweep_runs_first_and_is_recorded(store, state_table, log, infra):
     assert summary["alerted"] == 0     # already alerted in this appearance
 
 
-def test_active_not_built_yet_still_alerts_but_never_acts(store, state_table, log, infra):
+@pytest.mark.parametrize("mode", ["APPROVAL", "ACTIVE"])
+def test_approval_and_active_alert_then_claim_tag_findings_at_once(store, state_table, log, infra, mode):
+    """Step 3.6: tagging is gate auto in APPROVAL and ACTIVE. The instance doesn't
+    exist in moto, so the live re-check is CLEAR and nothing is written to it."""
     put(state_table, INST, c.WASTE_UNTAGGED)
-    summary = run(store, log, infra, s=settings(MODE="ACTIVE"))
-    assert summary["alerted"] == 1 and summary["claimed"] == 0
-    assert store.get(INST, c.WASTE_UNTAGGED)["status"] == c.DETECTED
+    summary = run(store, log, infra, s=settings(MODE=mode))
+    assert summary["alerted"] == 1 and summary["claimed"] == 1 and summary["resolved"] == 1
+    assert store.get(INST, c.WASTE_UNTAGGED)["status"] == c.RESOLVED
     [msg] = digests(infra)
-    assert "- ACTIVE (LAB)" in msg["Subject"]
-
-
-def test_approval_mode_skips_tagging_until_step_3_6(store, state_table, log, infra):
-    put(state_table, INST, c.WASTE_UNTAGGED)
-    summary = run(store, log, infra, s=settings(MODE="APPROVAL"))
-    assert summary["alerted"] == 1 and summary["claimed"] == 0
-    assert store.get(INST, c.WASTE_UNTAGGED)["status"] == c.DETECTED
+    assert f"- {mode} (LAB)" in msg["Subject"]
+    assert "tag (automatic, after a live re-check)" in msg["Message"]

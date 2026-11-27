@@ -2,7 +2,7 @@
 
 Project: Event-driven serverless FinOps framework on AWS (FYP, TP071180 Chai Ming Xuan)
 Build specification: FYP Development Plan 6.0_Final. Intent: Investigation Report (IR).
-Status: Phase 1 (M1 design), updated in Phase 2. First written 2026-11-22. Account 048792022733, home region ap-southeast-1.
+Status: Phase 1 (M1 design), updated in Phases 2 and 3. First written 2026-11-22. Account 048792022733, home region ap-southeast-1.
 
 This document holds every number and rule the code is built against, so they can be checked here instead of being read out of the source. Section 3.1.3 of the IR asks for exactly that: thresholds written down with their observation windows where a supervisor can see them. When a later phase changes a value, the change goes here first.
 
@@ -593,3 +593,40 @@ finops-approval-handler (src/approval_handler/app.py): 128 MB, 10 s, python3.12 
 Every page is static HTML with escaped values, no scripts or external resources, and headers Cache-Control no-store, Referrer-Policy no-referrer, X-Frame-Options DENY and X-Content-Type-Options nosniff. The token stays out of the Referer header. Logs carry only the first 6 characters of a token.
 
 Unit tests: tests/test_remediator_approval.py (19 cases) and tests/test_approval_handler.py (16). They cover: a signed request and its email; DRY_RUN never requesting; grace; re-check CLEAR, UNKNOWN and alert-only with the hold; a DNS-referenced address; a failed request; timeout then a fresh request; a deleted token; reject and its hold; approve after the volume was attached (RESOLVED, no action); refused decisions; GET changes nothing; bad signatures; unknown, used and expired tokens; double click; late click; base64 bodies; invoke failure; HTML escaping.
+
+### 13.10 Actions and ACTIVE mode (Phase 3, Step 3.6)
+
+finops-common 1.3.0 adds the saving formulas to prices. The remediator gains src/remediator/actions.py, which holds every write call the framework makes. Each executor runs only after the live re-check returned MATCH and plan_action() (Section 8) allowed the action, and it returns one outcome: the status the record moves to, the resource state after the call, the API call with its request ID, the snapshot ID and the monthly saving. The remediator role is unchanged: Section 9.1 already lists every permission used here.
+
+| Planned action | Waste type | Call | Record after |
+| --- | --- | --- | --- |
+| tag | untagged | ec2:CreateTags (instance, volume, Elastic IP) or rds:AddTagsToResource, CostCenter=unassigned | REMEDIATED, saving 0 |
+| stop | ec2-idle | ec2:StopInstances. Refused for an instance-store root (hard-coded, a second guard behind plan_action) | REMEDIATED, saving = instance hours |
+| stop | rds-idle | rds:StopDBInstance | REMEDIATED, saving = instance hours |
+| release | eip-unassociated | ec2:ReleaseAddress. Refused if the live re-check or the record shows dns_referenced | REMEDIATED, saving = public IPv4 charge |
+| snapshot-and-delete | ebs-unattached | ec2:CreateSnapshot with TagSpecifications: the volume's live tags minus every key starting with aws: | SNAPSHOT_PENDING with snapshot_id, snapshot_started_at and claimed_at |
+| snapshot-and-delete | rds-idle (escalation) | rds:DeleteDBInstance with SkipFinalSnapshot=false and FinalDBSnapshotIdentifier finops-final-<db>-<UTC time>. CopyTagsToSnapshot on the scenario database carries finops-test=true to the final snapshot. RDS lists rds:CreateDBSnapshot and rds:AddTagsToResource as dependent actions of DeleteDBInstance, and the role already holds both | REMEDIATED with snapshot_id = the final snapshot, saving = instance + storage - final snapshot |
+
+Step 5 of a scheduled run, for each SNAPSHOT_PENDING record:
+
+| Rule | Behaviour |
+| --- | --- |
+| Claim | claimed_at is refreshed with a conditional write on the value just read, so two runs at once can't both delete. A snapshot started in the same run is skipped, so the delete always happens on a later run, as Section 8 says |
+| DRY_RUN | Nothing is finished. The record waits in SNAPSHOT_PENDING until the mode changes |
+| Snapshot pending | Left for the next run (claim refreshed) |
+| Snapshot error, or snapshot gone | FAILED, failure_count + 1, alert. The volume is kept |
+| Snapshot completed | Live re-check of the volume. Still available and still allowed by plan_action with the live tags: ec2:DeleteVolume, then REMEDIATED with saving = volume storage - snapshot storage. Attached or gone (CLEAR): RESOLVED, snapshot kept. Now tagged finops-exclude=true (choice): RESOLVED, snapshot kept, nothing deleted. Any other UNKNOWN, or plan_action no longer allowing the delete (for example SafetyProfile changed to PRODUCTION): left SNAPSHOT_PENDING and logged as delete_held |
+
+| Rule | Choice |
+| --- | --- |
+| State write | One conditional UpdateItem per outcome. REMEDIATED stores action_taken, remediated_at and est_monthly_saving_usd, so the reporter (Phase 4) can add savings up from the state table. FAILED stores last_error and failed_at and adds 1 to failure_count |
+| Not found during the action | The resource went away between the re-check and the call: RESOLVED, nothing else done |
+| Other AWS error | FAILED with an alert email "[finops] Action failed: <action> <resource id>" to finops-alerts. At failure_count 1 the email says the scanner returns the record for one retry; at 2 it says the record is held until reset by hand. The run itself succeeds, because the alert is the notice. If the alert can't be sent, the run fails so the error alarm fires |
+| Lost state write after an action | If the record no longer shows the claim after an AWS write succeeded, the run fails (state_write_lost_after_action) so the error alarm fires. This is the one skipped conditional write treated as an error, because the resource and the record now disagree |
+| ACTIVE | Gate auto actions (stop, tag, and delete or release only with AllowAutoDestructive=true) are claimed and run in the same run that alerts them. Delete and release otherwise go through approval, and an RDS deletion and a local-NVMe stop always do |
+| Findings line | est_monthly_saving_usd is the saving on a REMEDIATED line, 0 on every other line, and null when the price table has no entry. snapshot_id added |
+| Audit record | before and after now also hold the resource state (re-check facts before, call result after), plus api_calls (call name and request ID, to find the CloudTrail event), snapshot_id, error and est_monthly_saving_usd |
+
+Saving formulas (Section 10), rounded to 4 places and never negative: stop = est_daily_cost_usd x 365 / 12 (instance hours only); EBS delete = gp3 price x size - snapshot price x size (1 GiB gp3 in Singapore: 0.096 - 0.050 = 0.046); release = 0.005 x 730 = 3.65; RDS delete = instance x 730 + storage x size - backup price x size (db.t4g.micro PostgreSQL, 20 GB gp2 in Singapore: 18.25 + 2.76 - 1.90 = 19.11).
+
+Unit tests: tests/test_remediator_actions.py (34 cases, real moto resources for every write call) and 4 new cases in tests/test_common_prices.py. They cover the M3 snapshot check (delete only after completed, snapshot tags with finops-test=true and no aws: keys), a snapshot started in the same run, pending, error and missing snapshots, a volume reattached after its snapshot, DRY_RUN holding a pending delete, an exclusion added after the snapshot, two runs finishing one snapshot, ACTIVE with AllowAutoDestructive=false still requesting approval for the volume and the Elastic IP, release after approval, a DNS reference found at action time, an ACTIVE stop, a stop only after approval in APPROVAL, local NVMe and instance-store roots, an excluded volume in ACTIVE, PRODUCTION with no delete attempt, tagging on all four resource types, an RDS stop, the RDS escalation in APPROVAL and ACTIVE with its final snapshot, FAILED with its alert and the one retry, a failed alert, a resource gone at action time, a lost state write, and the audit trail for every action.

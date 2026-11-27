@@ -72,7 +72,7 @@ def monthly_from_storage(price_gb_month, size_gib):
     """Monthly cost of storage: price per GB-month x size in GiB."""
     if price_gb_month is None or size_gib is None:
         return None
-    return price_gb_month * size_gib
+    return price_gb_month * float(size_gib)     # size may come back from DynamoDB as Decimal
 
 
 def daily_from_monthly(monthly):
@@ -134,3 +134,42 @@ def rds_storage_monthly(region, storage_type, size_gib):
 
 def rds_snapshot_monthly(region, size_gib):
     return monthly_from_storage(RDS_BACKUP_GB_MONTH.get(region), size_gib)
+
+
+# ---------- Savings once an action has removed the waste (Section 10, R13) ----------
+# Monthly USD, rounded to 4 places. None when the table has no price, so a
+# saving is never guessed. The remediator stores the figure on the record and
+# in findings/; the reporter and the recovery rate read it back from there.
+
+def _saving(value):
+    return None if value is None else round(max(value, 0.0), 4)
+
+
+def saving_stop(est_daily_cost_usd):
+    """Stopping EC2 or RDS: instance hours only (the scanners' est_daily_cost_usd).
+    The EBS root volume and RDS storage keep billing while stopped."""
+    return _saving(monthly_from_daily(est_daily_cost_usd))
+
+
+def saving_ebs_delete(region, volume_type, size_gib):
+    """Deleting an EBS volume: its storage, minus the snapshot kept (upper bound)."""
+    volume = ebs_volume_monthly(region, volume_type, size_gib)
+    snapshot = ebs_snapshot_monthly(region, size_gib)
+    if volume is None or snapshot is None:
+        return None
+    return _saving(volume - snapshot)
+
+
+def saving_eip_release(region):
+    """Releasing an Elastic IP: the public IPv4 charge."""
+    return _saving(eip_monthly(region))
+
+
+def saving_rds_delete(region, instance_class, engine, storage_type, size_gib):
+    """Snapshot-and-delete of RDS: instance hours plus storage, minus the final snapshot."""
+    instance = rds_instance_monthly(region, instance_class, engine)
+    storage = rds_storage_monthly(region, storage_type, size_gib)
+    snapshot = rds_snapshot_monthly(region, size_gib)
+    if instance is None or storage is None or snapshot is None:
+        return None
+    return _saving(instance + storage - snapshot)

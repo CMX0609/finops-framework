@@ -4,9 +4,10 @@ Description: >-
   finops-framework: everything that runs (Plan 6.0_Final). Safe to delete and
   redeploy. Phase 1 (Step 1.14): one IAM execution role per function, each
   trusting lambda.amazonaws.com only. Phase 2: finops-common layer and the
-  scanners. Phase 3: finops-remediator (Step 3.4, DRY_RUN), EventBridge
-  Scheduler schedules and the error alarms. Approvals table, approval handler,
-  anomaly processor and Slack follow in Steps 3.5-3.8.
+  scanners. Phase 3: finops-remediator (Step 3.4 DRY_RUN, Step 3.5 APPROVAL,
+  Step 3.6 actions and ACTIVE), EventBridge Scheduler schedules, the error
+  alarms, the approvals table and the approval handler. Anomaly processor and
+  Slack follow in Steps 3.7-3.8.
 
 # Deviation D4 (temporary): resources that later phases create are referenced
 # by ARNs built from the plan's fixed names (!Sub), because their foundation
@@ -137,7 +138,7 @@ Resources:
     Type: AWS::Serverless::LayerVersion
     Properties:
       LayerName: finops-common
-      Description: finops-framework shared code - region iterator, state store, price table 2026-11-22, logger
+      Description: finops-framework shared code - region iterator, state store, price table 2026-11-22 and savings, plans, tokens, logger
       ContentUri: layers/common/
       CompatibleRuntimes:
         - python3.12
@@ -697,7 +698,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: finops-remediator
-      Description: Scheduled run (sweep, digest, claim, re-check, approval request) and approval decisions. Actions from Step 3.6.
+      Description: Scheduled run (sweep, digest, claim, re-check, approval request or action, finish snapshot deletes) and approval decisions.
       CodeUri: src/remediator/
       Role: !GetAtt RemediatorRole.Arn
       MemorySize: 256

@@ -9,25 +9,33 @@ Scheduled run ({"source": "schedule"}, or a manual invoke)
   2. Alert.   Every DETECTED record with no alerted_at is marked with a
               conditional write only one run can win; those records go into
               one digest email to finops-alerts, in every mode.
-  3. Claim.   APPROVAL (Step 3.5b): each due record whose action needs approval
-              moves to IN_PROGRESS with a conditional write.
-  4. Re-check, then request. Live re-check: CLEAR -> RESOLVED, UNKNOWN ->
-              DETECTED with no action, MATCH -> token into finops-approvals,
-              approval email to finops-approvals, then one state write sets
-              PENDING_APPROVAL, approval_token and approval_expires_at.
-  5. Finish deletes.  Step 3.6.
+  3. Claim.   APPROVAL and ACTIVE: each due record whose planned action can
+              run (gate approval or auto) moves to IN_PROGRESS with a
+              conditional write. DRY_RUN never claims.
+  4. Re-check, then act or request. Live re-check: CLEAR -> RESOLVED,
+              UNKNOWN -> DETECTED with no action. MATCH with gate approval ->
+              token into finops-approvals, approval email, then one state
+              write sets PENDING_APPROVAL, approval_token and
+              approval_expires_at. MATCH with gate auto -> the action now
+              (actions.py): stop and tag -> REMEDIATED, EBS snapshot ->
+              SNAPSHOT_PENDING, release -> REMEDIATED, an AWS error -> FAILED
+              with failure_count + 1 and an alert.
+  5. Finish deletes.  For each SNAPSHOT_PENDING record (not one this run just
+              snapshotted): refresh claimed_at with a conditional write, read
+              the snapshot. completed and the volume still available ->
+              DeleteVolume -> REMEDIATED; volume reattached or gone ->
+              RESOLVED, snapshot kept; snapshot error or missing -> FAILED.
   6. Record.  findings/ file (always) and one remediation-audit/ record per decision.
 
 Decision run ({"source": "approval-handler", "token": ..., "decision": ...})
   Sent by finops-approval-handler after it has verified the HMAC and consumed
   the token. One resource only, no digest. Reject: PENDING_APPROVAL ->
   REJECTED with rejected_until. Approve: PENDING_APPROVAL -> IN_PROGRESS,
-  live re-check, then the action (Step 3.6; until then the record returns to
-  DETECTED with action-not-built).
+  live re-check, then the action.
 
-Step 3.5b builds DRY_RUN and APPROVAL. ACTIVE, and every action itself (stop,
-tag, snapshot, delete, release), arrive in Step 3.6: until then nothing here
-can change a resource.
+Step 3.6 adds the actions and ACTIVE. Destructive actions (snapshot-and-delete,
+release) still go through approval in ACTIVE unless AllowAutoDestructive=true,
+and RDS deletion and a local-NVMe stop always do (plans.plan_action).
 """
 import json
 import os
@@ -44,15 +52,17 @@ from finops_common.settings import load_settings
 from finops_common.state import REMEDIATOR, StateStore, iso, utc_now
 
 try:                                    # package import in the unit tests
+    from . import actions
     from . import recheck as live
 except ImportError:                     # flat module in the Lambda package
+    import actions
     import recheck as live
 
 COMPONENT = "remediator"
 ACTOR = "finops-remediator"
 SUBJECT_MAX = 100          # SNS email subject limit
-BUILT_MODES = (c.MODE_DRY_RUN, c.MODE_APPROVAL)
 DECISIONS = ("approve", "reject")
+MAX_FAILURES = 2           # state.MAX_FAILURES: at this failure_count the record is held
 
 
 # ---------------------------------------------------------------- helpers ----
@@ -124,8 +134,10 @@ class Run:
         self.findings = []
         self.audits = []
         self.errors = 0
-        self.counts = {"claimed": 0, "requested": 0, "resolved": 0, "unknown": 0,
-                       "held": 0, "not_built": 0, "acted": 0}
+        self.counts = {"claimed": 0, "requested": 0, "resolved": 0, "unknown": 0, "held": 0,
+                       "acted": 0, "snapshots_started": 0, "volumes_deleted": 0, "failed": 0,
+                       "refused": 0, "snapshots_waiting": 0}
+        self.snapshotted = set()   # (arn, waste) snapshotted in this run: step 5 leaves them
 
     # ----- signing key -----
     def key(self):
@@ -133,7 +145,7 @@ class Run:
             self._key = tokens.load_key(self.env.signing_key_secret_arn)
         return self._key
 
-    # ----- after a claim: live re-check, then request (or act from 3.6) -----
+    # ----- after a claim: live re-check, then request or act -----
     def recheck_and_continue(self, item, status_before):
         """item is now IN_PROGRESS under our claim. Never raises for AWS errors."""
         rc = live.recheck(item, self.s, self.now)
@@ -160,10 +172,107 @@ class Run:
         if plan.gate == c.GATE_APPROVAL and status_before == c.DETECTED:
             self.request(item, rc, plan)
             return
-        # An approved action, or an automatic one: the actions arrive in Step 3.6.
-        self._finish(item, c.DETECTED, "action-not-built", rc, status_before, plan=plan,
-                     note="actions are built in Step 3.6; nothing was changed")
-        self.counts["not_built"] += 1
+        # Approved (status_before PENDING_APPROVAL) or automatic (gate auto): act now.
+        out = actions.execute(plan.action, current, rc, self.now, self.run_id)
+        self.apply(item, out, rc=rc, plan=plan, status_before=status_before)
+
+    # ----- after an action: one state write, then the records -----
+    def apply(self, item, out, rc=None, plan=None, status_before=c.IN_PROGRESS,
+              from_status=c.IN_PROGRESS, resource_before=None):
+        """Move the record from from_status to out.status and record what was done.
+
+        REMEDIATED stores action_taken, remediated_at and est_monthly_saving_usd
+        (Section 10). SNAPSHOT_PENDING keeps the claim (claimed_at = now) for step 5.
+        FAILED adds 1 to failure_count, stores last_error and sends an alert.
+        """
+        arn, waste = item["resource_arn"], item["waste_type"]
+        sets, removes, increments = dict(out.set_attrs), [], {}
+        if out.status == c.SNAPSHOT_PENDING:
+            sets["claimed_at"] = iso(self.now)
+        else:
+            removes.append("claimed_at")
+        if out.status == c.REMEDIATED:
+            sets.update(action_taken=plan.action if plan else out.action, remediated_at=iso(self.now))
+            if out.saving is not None:
+                sets["est_monthly_saving_usd"] = out.saving
+        elif out.status == c.RESOLVED:
+            sets["consecutive_hits"] = 0
+        elif out.status == c.FAILED:
+            increments["failure_count"] = 1
+            sets.update(last_error=out.error, failed_at=iso(self.now))
+        ok = self.store.transition(arn, waste, from_status, out.status, actor=REMEDIATOR,
+                                   set_attrs=sets, remove_attrs=removes, increments=increments)
+        if not ok and out.api_calls:
+            # The resource was changed but the record no longer shows our claim.
+            # Rare (the lease is 15 minutes), so fail the run and let the alarm say so.
+            self.errors += 1
+            self.log.error("state_write_lost_after_action", resource_arn=arn, waste_type=waste,
+                           intended=out.status, action=out.action)
+        elif not ok:
+            self.log.warning("claim_lost_before_finish", resource_arn=arn, waste_type=waste,
+                             intended=out.status)
+
+        if ok:
+            if out.status == c.REMEDIATED:
+                self.counts["acted"] += 1
+                if out.action == "volume-deleted":
+                    self.counts["volumes_deleted"] += 1
+            elif out.status == c.SNAPSHOT_PENDING:
+                self.counts["acted"] += 1
+                self.counts["snapshots_started"] += 1
+                self.snapshotted.add((arn, waste))
+            elif out.status == c.RESOLVED:
+                self.counts["resolved"] += 1
+            elif out.status == c.FAILED:
+                self.counts["failed"] += 1
+                self._alert_failure(item, out, plan, int(item.get("failure_count", 0)) + 1)
+            elif out.status == c.DETECTED:
+                self.counts["refused"] += 1
+        self.log.info("action_outcome", resource_arn=arn, waste_type=waste, action=out.action,
+                      status=out.status if ok else "write-lost", snapshot_id=out.snapshot_id,
+                      api_calls=out.api_calls, error=out.error or None)
+        if resource_before is None and rc is not None:
+            resource_before = rc.facts
+        self._touch(item, status_before, out.status if ok else from_status, action=out.action,
+                    plan=plan, rc=rc, note=out.note,
+                    saving=out.saving if (ok and out.status == c.REMEDIATED) else 0.0,
+                    snapshot_id=out.snapshot_id, resource_before=resource_before,
+                    resource_after=out.after, api_calls=out.api_calls, error=out.error)
+
+    def _alert_failure(self, item, out, plan, failures):
+        rid = resource_id(item["resource_arn"])
+        action = plan.action if plan else out.action
+        if failures >= MAX_FAILURES:
+            nxt = (f"failure_count is now {failures}: the record stays FAILED until it is reset by hand. "
+                   "Nothing more will be tried.")
+        else:
+            nxt = ("If the scanner still finds the waste on its next run, the record returns to DETECTED "
+                   "for one retry.")
+        lines = [
+            "The FinOps framework could not complete an action.",
+            "",
+            f"Resource:  {rid}  [{item['waste_type']}]  {item.get('region', '?')}",
+            f"Action:    {action}",
+            f"Error:     {out.error}",
+            f"Failures:  {failures}",
+        ]
+        if out.snapshot_id:
+            lines.append(f"Snapshot:  {out.snapshot_id} (kept)")
+        lines += [
+            f"Mode: {self.s.mode}   Safety profile: {self.s.safety_profile}   Run: {self.run_id}",
+            "",
+            nxt,
+            "",
+            f"ARN: {item['resource_arn']}",
+        ]
+        try:
+            self.sns.publish(TopicArn=self.env.alerts_topic_arn,
+                             Subject=f"[finops] Action failed: {action} {rid}"[:SUBJECT_MAX],
+                             Message="\n".join(lines))
+            self.log.info("failure_alert_sent", resource_arn=item["resource_arn"], failures=failures)
+        except Exception:  # noqa: BLE001 - the record is FAILED anyway; make the run fail so the alarm fires
+            self.errors += 1
+            self.log.error("failure_alert_failed", exc_info=True, resource_arn=item["resource_arn"])
 
     def request(self, item, rc, plan):
         """Token into finops-approvals, email to the approver, then PENDING_APPROVAL."""
@@ -237,7 +346,8 @@ class Run:
                     plan=plan, rc=rc, note=note or (rc.reason if rc else ""))
 
     # ----- records -----
-    def _touch(self, item, before, after, action, plan=None, rc=None, note=""):
+    def _touch(self, item, before, after, action, plan=None, rc=None, note="", saving=0.0,
+               snapshot_id=None, resource_before=None, resource_after=None, api_calls=None, error=""):
         cost = monthly_cost(item)
         line = {
             "run_id": self.run_id, "timestamp": iso(self.now),
@@ -248,20 +358,31 @@ class Run:
             "gate": plan.gate if plan else None,
             "mode": self.s.mode, "safety_profile": self.s.safety_profile,
             "est_monthly_cost_usd": cost,
-            # Saving counts only once an action has removed the waste (R13).
-            "est_monthly_saving_usd": 0.0,
+            # Saving counts only once an action has removed the waste (R13):
+            # REMEDIATED lines carry it, every other line 0 (None if no price).
+            "est_monthly_saving_usd": saving,
+            "snapshot_id": snapshot_id,
         }
         self.findings.append(line)
+        before_doc = {"status": before}
+        after_doc = {"status": after}
+        if resource_before:
+            before_doc["resource"] = resource_before
+        if resource_after:
+            after_doc["resource"] = resource_after
         self.audits.append({
             **{k: line[k] for k in ("resource_arn", "waste_type", "region", "mode", "safety_profile",
-                                    "action", "planned_action", "gate", "timestamp", "run_id")},
+                                    "action", "planned_action", "gate", "timestamp", "run_id",
+                                    "est_monthly_saving_usd")},
             "actor": ACTOR,
             "trigger": self.trigger,
             "profile": self.s.profile,
             "live_recheck": rc.as_audit() if rc else None,
-            "before": {"status": before},
-            "after": {"status": after},
-            "snapshot_id": None,
+            "before": before_doc,
+            "after": after_doc,
+            "snapshot_id": snapshot_id,
+            "api_calls": api_calls or [],     # request IDs match the CloudTrail events
+            "error": error or None,
             "note": note,
         })
 
@@ -348,8 +469,10 @@ class ScheduledRun(Run):
                 follow = f"would {plan.action} (no action in DRY_RUN)"
             elif plan.gate == c.GATE_NONE:
                 follow = f"{plan.action} (alert only)"
+            elif plan.gate == c.GATE_AUTO:
+                follow = f"{plan.action} (automatic, after a live re-check)"
             else:
-                follow = f"{plan.action} via {plan.gate}"
+                follow = f"{plan.action} via approval"
             lines += [
                 f"{i}. {resource_id(item['resource_arn'])}  [{item['waste_type']}]  {item.get('region', '?')}",
                 f"   Est. monthly cost: {'unknown' if cost is None else f'USD {cost:.2f}'}",
@@ -365,33 +488,93 @@ class ScheduledRun(Run):
         self.log.info("digest_sent", findings=len(won), est_monthly_cost_usd=round(total, 4))
 
     # ----- steps 3 and 4 -----
-    def claim_and_request(self):
+    def claim_and_act(self):
+        """Claim every due record whose action can run, then re-check and act or request."""
         if self.s.mode == c.MODE_DRY_RUN:
             return
-        if self.s.mode not in BUILT_MODES:
-            self.log.warning("mode_not_built", mode=self.s.mode,
-                             detail="ACTIVE is added in Step 3.6; nothing claimed or acted on")
-            return
-        skipped_auto = 0
         for item in self.store.query_status(c.DETECTED):
             plan = plan_action(item, self.s)
-            if plan.gate == c.GATE_AUTO:
-                skipped_auto += 1          # tagging: Step 3.6
-                continue
-            if plan.gate != c.GATE_APPROVAL or not is_due(item, self.s, self.now, plan):
+            if not is_due(item, self.s, self.now, plan):      # gate none is never due
                 continue
             if not self.store.claim(item, now=self.now):
                 continue
             self.counts["claimed"] += 1
             self.recheck_and_continue(item, c.DETECTED)
-        if skipped_auto:
-            self.log.info("auto_actions_not_built", findings=skipped_auto,
-                          detail="tagging runs from Step 3.6")
+
+    # ----- step 5 -----
+    def finish_snapshots(self):
+        """For each SNAPSHOT_PENDING record: refresh the claim, then check its snapshot.
+
+        A snapshot started in this run is left for a later run (Section 8:
+        "delete on a later run once the snapshot completes"). DRY_RUN deletes
+        nothing, so pending snapshots simply wait.
+        """
+        for item in self.store.query_status(c.SNAPSHOT_PENDING):
+            key = self._key_of(item)
+            if key in self.snapshotted:
+                continue
+            if self.s.mode == c.MODE_DRY_RUN:
+                self.log.info("finish_held", resource_arn=key[0], reason="DRY_RUN deletes nothing")
+                continue
+            old = item.get("claimed_at")
+            guard = ("attribute_not_exists(#ca)", None) if old is None else ("#ca = :ca", {":ca": old})
+            if not self.store.transition(key[0], key[1], c.SNAPSHOT_PENDING, c.SNAPSHOT_PENDING,
+                                         actor=REMEDIATOR, set_attrs={"claimed_at": iso(self.now)},
+                                         extra_condition=guard[0], extra_names={"#ca": "claimed_at"},
+                                         extra_values=guard[1]):
+                continue                        # another run is finishing this one
+            self._finish_one(item)
+
+    def _finish_one(self, item):
+        arn, region, sid = item["resource_arn"], item["region"], item.get("snapshot_id")
+        try:
+            state, progress, snap_tags = actions.snapshot_status(region, sid)
+        except Exception as err:  # noqa: BLE001 - can't tell: wait for the next run
+            self.log.warning("snapshot_check_failed", resource_arn=arn, snapshot_id=sid, error=str(err))
+            self.counts["snapshots_waiting"] += 1
+            return
+        snap_doc = {"snapshot_id": sid, "snapshot_state": state, "snapshot_progress": progress}
+        if state == "pending":
+            self.log.info("snapshot_pending", resource_arn=arn, snapshot_id=sid, progress=progress)
+            self.counts["snapshots_waiting"] += 1
+            return
+        if state != "completed":                           # error, or deleted by someone
+            out = actions.Outcome(c.FAILED, "snapshot-failed", note=f"snapshot {sid} is {state}",
+                                  error=f"snapshot {sid} state {state}", snapshot_id=sid)
+            self.apply(item, out, status_before=c.SNAPSHOT_PENDING, from_status=c.SNAPSHOT_PENDING,
+                       resource_before=snap_doc)
+            return
+
+        rc = live.recheck(item, self.s, self.now)
+        if rc.result == c.CLEAR:
+            out = actions.Outcome(c.RESOLVED, "resolved-snapshot-kept", snapshot_id=sid,
+                                  note=f"{rc.reason}; snapshot {sid} kept, volume not deleted")
+        elif rc.result == c.UNKNOWN:
+            if rc.tags.get(c.TAG_EXCLUDE, "").lower() != "true":
+                self.log.warning("finish_recheck_unknown", resource_arn=arn, reason=rc.reason)
+                self.counts["snapshots_waiting"] += 1
+                return
+            # Choice: an exclusion added after the snapshot ends the remediation.
+            out = actions.Outcome(c.RESOLVED, "resolved-excluded-snapshot-kept", snapshot_id=sid,
+                                  note=f"now tagged {c.TAG_EXCLUDE}=true; snapshot {sid} kept, volume not deleted")
+        else:
+            plan = plan_action(item, self.s, test_tagged=rc.test_tagged)
+            if plan.action != c.ACTION_SNAPSHOT_AND_DELETE or plan.gate == c.GATE_NONE:
+                self.log.warning("delete_held", resource_arn=arn, snapshot_id=sid, reason=plan.reason)
+                self.counts["snapshots_waiting"] += 1
+                return
+            out = actions.delete_volume(item, sid, snap_tags)
+            self.apply(item, out, rc=rc, plan=plan, status_before=c.SNAPSHOT_PENDING,
+                       from_status=c.SNAPSHOT_PENDING, resource_before={**rc.facts, **snap_doc})
+            return
+        self.apply(item, out, rc=rc, status_before=c.SNAPSHOT_PENDING, from_status=c.SNAPSHOT_PENDING,
+                   resource_before={**rc.facts, **snap_doc})
 
     def execute(self):
         sweep = self.sweep()
         alerted = self.alert()
-        self.claim_and_request()
+        self.claim_and_act()
+        self.finish_snapshots()
         findings_key = self.record()
         summary = {
             "component": COMPONENT, "trigger": self.trigger, "run_id": self.run_id,
@@ -402,7 +585,8 @@ class ScheduledRun(Run):
         }
         self.log.info("run_complete", **summary)
         if self.errors:
-            raise RuntimeError(f"{self.errors} approval request(s) failed; see approval_request_failed")
+            raise RuntimeError(f"{self.errors} error(s) in this run; see approval_request_failed, "
+                               "failure_alert_failed or state_write_lost_after_action")
         return summary
 
 
@@ -419,8 +603,11 @@ class DecisionRun(Run):
         findings_key = self.record() if self.findings else None
         summary = {"component": COMPONENT, "trigger": self.trigger, "run_id": self.run_id,
                    "decision": decision, "token": _short(token), "outcome": outcome,
-                   "mode": self.s.mode, **self.counts, "findings_key": findings_key}
+                   "mode": self.s.mode, **self.counts, "errors": self.errors,
+                   "findings_key": findings_key}
         self.log.info("decision_complete", **summary)
+        if self.errors:
+            raise RuntimeError(f"{self.errors} error(s) in this decision run; see the log")
         return summary
 
     def _apply(self, token, decision):

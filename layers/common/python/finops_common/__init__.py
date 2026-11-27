@@ -8,7 +8,8 @@ Modules:
     log        structured JSON logger
     settings   parameters read from environment variables (TEST/STANDARD)
     regions    region iterator that reports which regions scanned cleanly
-    prices     static price table dated 2026-11-22 and the cost formulas
+    prices     static price table dated 2026-11-22, the cost formulas and the
+               saving formulas the remediator records (1.3.0, Step 3.6)
     state      transition table and conditional writes to finops-resource-state,
                plus the remediator's alert, claim and sweep writes (Phase 3)
     plans      mode table (design document Section 8): planned action and gate
@@ -16,4 +17,4 @@ Modules:
     approvals  finops-approvals: create, get, exists, one-time consume
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"

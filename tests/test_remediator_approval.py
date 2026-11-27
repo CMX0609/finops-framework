@@ -258,12 +258,15 @@ def test_approve_after_volume_was_attached_ends_resolved_without_action(infra, l
     assert audits(infra)[-1]["trigger"] == "approval-handler"
 
 
-def test_approve_with_match_waits_for_step_3_6(infra, live):
+def test_approve_with_match_on_a_volume_that_is_gone_resolves(infra, live):
+    """vol-0aaa doesn't exist in moto: CreateSnapshot says InvalidVolume.NotFound,
+    so the waste went away before the action and the record is RESOLVED."""
     put(infra)
     scheduled(infra)
     out = decide(infra, requested_token(infra), "approve")
-    assert out["not_built"] == 1
-    assert rec(infra)["status"] == c.DETECTED
+    assert out["outcome"] == "approved" and out["resolved"] == 1 and out["failed"] == 0
+    assert rec(infra)["status"] == c.RESOLVED
+    assert audits(infra)[-1]["action"] == "resolved-resource-gone"
 
 
 def test_decision_with_unconsumed_token_is_refused(infra, live):
