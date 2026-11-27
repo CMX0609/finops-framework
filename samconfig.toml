@@ -32,6 +32,12 @@ fail_on_empty_changeset = false
 # Profile=TEST during the build (Phases 2-3) so live checks finish in one
 # session; set back to STANDARD for the final deployment in Phase 4.
 # Mode: DRY_RUN signed off in Step 3.4; APPROVAL from Step 3.5c (live approval
-# checks). Leaving Mode out falls back to the template default, DRY_RUN (R1).
-parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"false\" Profile=\"TEST\" ScanRegions=\"ALL\" Mode=\"APPROVAL\""
+# checks); ACTIVE from Step 3.6d with AllowAutoDestructive left at its default
+# (false), so delete and release still need approval (R3). Leaving Mode out
+# falls back to the template default, DRY_RUN (R1).
+# SafetyProfile: LAB during the build. PRODUCTION was deployed only for the
+# Step 3.6e alert-only check (R6, 2026-11-27 22:54-00:2x MYT), then back to LAB.
+# RdsEscalateAfterStops=1 for the M3 escalation check (S4e); the template
+# default is 3.
+parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"false\" Profile=\"TEST\" ScanRegions=\"ALL\" Mode=\"ACTIVE\" RdsEscalateAfterStops=\"1\""
 tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""
