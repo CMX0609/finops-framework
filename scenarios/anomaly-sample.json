@@ -1,0 +1,38 @@
+{
+  "accountId": "048792022733",
+  "anomalyDetailsLink": "https://console.aws.amazon.com/cost-management/home#/anomaly-detection/monitors/9d0358a0-592b-4537-bbb5-cd3fe48f40e6/anomalies/finops-test-m3-0001",
+  "anomalyEndDate": "2026-11-28T00:00:00Z",
+  "anomalyId": "finops-test-m3-0001",
+  "anomalyScore": {
+    "currentScore": 0.62,
+    "maxScore": 0.62
+  },
+  "anomalyStartDate": "2026-11-27T00:00:00Z",
+  "dimensionKey": {
+    "type": "DIMENSION",
+    "key": "SERVICE"
+  },
+  "dimensionalValue": "Amazon Elastic Compute Cloud - Compute",
+  "impact": {
+    "maxImpact": 2.4,
+    "totalActualSpend": 2.65,
+    "totalExpectedSpend": 0.25,
+    "totalImpact": 2.4,
+    "totalImpactPercentage": 960.0
+  },
+  "monitorArn": "arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6",
+  "rootCauses": [
+    {
+      "linkedAccount": "048792022733",
+      "linkedAccountName": "chai-mingxuan-finops-fyp",
+      "region": "ap-southeast-1",
+      "service": "Amazon Elastic Compute Cloud - Compute",
+      "usageType": "APS1-BoxUsage:m5.large",
+      "impact": {
+        "contribution": 2.4
+      }
+    }
+  ],
+  "subscriptionId": "finops-m3-sample",
+  "subscriptionName": "finops-m3-sample"
+}

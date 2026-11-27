@@ -6,8 +6,8 @@ Description: >-
   trusting lambda.amazonaws.com only. Phase 2: finops-common layer and the
   scanners. Phase 3: finops-remediator (Step 3.4 DRY_RUN, Step 3.5 APPROVAL,
   Step 3.6 actions and ACTIVE), EventBridge Scheduler schedules, the error
-  alarms, the approvals table and the approval handler. Anomaly processor and
-  Slack follow in Steps 3.7-3.8.
+  alarms, the approvals table, the approval handler and (Step 3.7) the anomaly
+  processor. Slack follows in Step 3.8.
 
 # Deviation D4 (temporary): resources that later phases create are referenced
 # by ARNs built from the plan's fixed names (!Sub), because their foundation
@@ -27,6 +27,8 @@ Description: >-
 # !GetAtt ApprovalsTable.Arn (remediator and approval handler roles).
 # Step 3.5b: approval handler log group from !GetAtt. The handler's
 # InvokeRemediator ARN stays a fixed name for good: !GetAtt would be circular.
+# Step 3.7: anomaly processor log group from !GetAtt. Left: finops/slack-webhook
+# (Step 3.8), reporter and Slack notifier log groups (Step 3.8, Phase 4).
 
 Parameters:
   FoundationStackName:
@@ -845,7 +847,45 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-anomaly-processor:*"
+                Resource: !GetAtt AnomalyProcessorLogGroup.Arn
+
+  AnomalyProcessorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/finops-anomaly-processor
+      RetentionInDays: 30
+
+  # Subscribed to finops-anomaly-raw (foundation). The SAM SNS event creates the
+  # Lambda subscription and the sns.amazonaws.com invoke permission for that
+  # topic only; both live in this stack, so an M4 redeploy recreates them.
+  # Event-driven, so failed events are retried twice (choice: the scheduled
+  # functions use 0 because their next run is the retry; here there is none).
+  AnomalyProcessorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: finops-anomaly-processor
+      Description: Normalises each Cost Anomaly Detection alert (service, region, root cause, dollar impact), stores it under anomalies/ and republishes it to finops-alerts.
+      CodeUri: src/anomaly_processor/
+      Role: !GetAtt AnomalyProcessorRole.Arn
+      MemorySize: 128
+      Timeout: 30
+      LoggingConfig:
+        LogGroup: !Ref AnomalyProcessorLogGroup
+        LogFormat: Text
+      EventInvokeConfig:
+        MaximumRetryAttempts: 2
+      Environment:
+        Variables:
+          ALERTS_TOPIC_ARN:
+            Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
+          REPORTS_BUCKET:
+            Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketName"
+      Events:
+        AnomalyRaw:
+          Type: SNS
+          Properties:
+            Topic:
+              Fn::ImportValue: !Sub "${FoundationStackName}-AnomalyRawTopicArn"
 
   # =====================================================================
   # Reporter role (Phase 4). Cost Explorer read, state table read,
@@ -1178,6 +1218,28 @@ Resources:
             Period: 300
             Stat: Sum
 
+  # Step 3.7 (design choice, not in the plan's alarm list): the anomaly
+  # processor is event-driven, so a failed event has no next run to retry it.
+  # 1 more alarm metric: 7 of the 10 free.
+  AnomalyProcessorErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: finops-anomaly-processor-errors
+      AlarmDescription: finops-anomaly-processor reported a Lambda error (an anomaly alert could not be stored or republished).
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref AnomalyProcessorFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
+
 Outputs:
   CommonLayerArn:
     Description: finops-common layer version ARN
@@ -1195,6 +1257,8 @@ Outputs:
     Value: !Ref RemediatorFunction
   ApprovalHandlerFunctionName:
     Value: !Ref ApprovalHandlerFunction
+  AnomalyProcessorFunctionName:
+    Value: !Ref AnomalyProcessorFunction
   ApprovalUrl:
     Description: finops-approval-handler function URL (approval links are built on it)
     Value: !GetAtt ApprovalHandlerFunctionUrl.FunctionUrl
