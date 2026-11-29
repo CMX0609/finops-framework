@@ -2,7 +2,9 @@
 """
 Least-privilege matrix for the finops-framework IAM roles (Plan 6.0_Final, M1;
 extended in Step 3.6g with SchedulerRole and the approval handler's function-URL
-era cases, closing open issue 13).
+era cases, closing open issue 13; Step 3.8: the Slack notifier is checked on the
+real finops/slack-webhook ARN from the foundation export, plus a look-alike
+secret with another suffix that must be denied).
 
 Runs every role through the IAM policy simulator (SimulatePrincipalPolicy,
 the API behind `aws iam simulate-principal-policy`) with a list of calls that
@@ -11,6 +13,9 @@ real tags, so tag cases pass aws:ResourceTag/... as context entries.
 
 Live AWS calls (read-only: CloudFormation DescribeStacks and IAM
 SimulatePrincipalPolicy). Not a pytest test, so it lives in scripts/.
+
+Needs finops-foundation and finops-framework deployed with EnableSlack=true
+(samconfig.toml from Step 3.8), so SlackNotifierRole and the export exist.
 
 Usage (repo root, AWS_PROFILE=finops):
     python scripts/iam_matrix.py --expect-profile LAB
@@ -91,7 +96,10 @@ def build_cases(acct, region, fnd):
     alerts = fnd["AlertsTopicArn"]
     approvals_topic = f"arn:aws:sns:{r}:{acct}:finops-approvals"
     signing = fnd["SigningKeySecretArn"]
-    slack = f"arn:aws:secretsmanager:{r}:{acct}:secret:finops/slack-webhook-AbC123"
+    # The real ARN (Step 3.8, D4 closed for Slack). The look-alike has the same
+    # name and another 6-character suffix: an exact-ARN policy must deny it.
+    slack = fnd["SlackWebhookSecretArn"]
+    slack_lookalike = slack[:-6] + ("zzzzzz" if not slack.endswith("zzzzzz") else "yyyyyy")
     remediator_fn = f"arn:aws:lambda:{r}:{acct}:function:finops-remediator"
     handler_fn = f"arn:aws:lambda:{r}:{acct}:function:finops-approval-handler"
     scheduled_fns = [f"arn:aws:lambda:{r}:{acct}:function:{n}" for n in (
@@ -292,6 +300,7 @@ def build_cases(acct, region, fnd):
     n = "SlackNotifier"
     no_resource_writes(n)
     add(n, "secretsmanager:GetSecretValue", slack, ALLOW)
+    add(n, "secretsmanager:GetSecretValue", slack_lookalike, DENY)
     add(n, "secretsmanager:GetSecretValue", signing, DENY)
     add(n, "sns:Publish", alerts, DENY)
     own_logs(n)
@@ -336,6 +345,11 @@ def main():
 
     fw = stack_outputs(cf, args.framework_stack)
     fnd = stack_outputs(cf, args.foundation_stack)
+
+    if "SlackWebhookSecretArn" not in fnd:
+        print(f"ERROR: {args.foundation_stack} has no SlackWebhookSecretArn output. "
+              "Deploy it with EnableSlack=true first.", file=sys.stderr)
+        return 2
 
     deployed = fw.get("SafetyProfileDeployed")
     if deployed != args.expect_profile:

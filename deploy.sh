@@ -11,11 +11,23 @@
 #   ./deploy.sh                      deploy both stacks, no prompts
 #   DEPLOY_CONFIRM=true ./deploy.sh  show each changeset and ask y/N first
 #
+# Slack webhook (W11, design document 13.12). The URL is a credential and
+# reaches this script only through SLACK_WEBHOOK_URL. To set or change it:
+#   read -rsp "Slack webhook URL: " SLACK_WEBHOOK_URL; echo
+#   export SLACK_WEBHOOK_URL; DEPLOY_CONFIRM=true ./deploy.sh
+#   unset SLACK_WEBHOOK_URL
+# Set: its format is checked without printing it, and it is passed as the
+# NoEcho SlackWebhookUrl parameter on top of samconfig.toml's own foundation
+# parameter_overrides (a command-line --parameter-overrides replaces
+# samconfig's whole string, so those pairs are read from the file and repeated,
+# one Key=Value argument each).
+# Unset: plain sam deploy. SAM sends UsePreviousValue=true for every template
+# parameter missing from parameter_overrides, so the value already in
+# finops/slack-webhook is passed back unchanged. This script never reads the
+# secret. A first deploy with EnableSlack=true needs the variable; without it
+# the foundation's SlackWebhookRequired rule stops the deploy.
+#
 # Phase notes:
-#   W11 (EnableSlack): the Slack webhook will reach this script only through
-#   the SLACK_WEBHOOK_URL environment variable. When it is unset, the value
-#   already in finops/slack-webhook is passed back. Added with the
-#   SlackWebhookUrl parameter; foundation.yaml has no such parameter yet.
 #   Phase 4: region and test-deployment overrides for the us-east-1
 #   clean-deploy test are added when that test is built.
 # ---------------------------------------------------------------------------
@@ -62,6 +74,48 @@ if grep -vE '^[[:space:]]*#' samconfig.toml \
 fi
 echo "No secret values found."
 
+# ---------- Slack webhook (W11) ----------
+FOUNDATION_ARGS=()
+if [[ -n "${SLACK_WEBHOOK_URL:-}" ]]; then
+  log "SLACK_WEBHOOK_URL is set (value not shown)"
+  [[ "$SLACK_WEBHOOK_URL" =~ ^https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+$ ]] \
+    || die "SLACK_WEBHOOK_URL is not a Slack incoming-webhook URL (https://hooks.slack.com/services/...). Value not shown."
+  PY=""
+  for candidate in python python3 "py -3"; do
+    # shellcheck disable=SC2086 # "py -3" is a command and an argument
+    if $candidate -c "import tomllib" >/dev/null 2>&1; then PY="$candidate"; break; fi
+  done
+  [[ -n "$PY" ]] || die "Python 3.11 or later (tomllib) is needed to read samconfig.toml."
+  # One Key=Value argument per parameter. On Windows, Git Bash runs SAM through
+  # sam.cmd (cmd.exe). Git Bash quotes any argument holding a space, a quote or a
+  # carriage return, and cmd.exe then splits "C:\Program Files" at the space
+  # ("'C:\Program' is not recognized"). So no argument may contain any of them:
+  # Python writes raw bytes (its Windows text output ends lines with \r\n), tr
+  # removes any \r left, and each pair is checked before SAM runs. SAM's
+  # --parameter-overrides takes several values, one per argument.
+  # shellcheck disable=SC2086
+  PAIRS_TEXT="$($PY -c 'import re, shlex, sys, tomllib
+with open("samconfig.toml", "rb") as f:
+    text = tomllib.load(f)["foundation"]["deploy"]["parameters"]["parameter_overrides"]
+pairs = shlex.split(text)
+for pair in pairs:
+    key, sep, value = pair.partition("=")
+    if not (sep and re.fullmatch(r"[A-Za-z0-9]+", key) and re.fullmatch(r"[A-Za-z0-9@._:/+-]+", value)):
+        sys.exit("samconfig.toml [foundation] parameter_overrides: cannot pass " + (key or "?") + " safely as one argument")
+sys.stdout.buffer.write("\n".join(pairs).encode("ascii"))')" \
+    || die "Could not read [foundation] parameter_overrides from samconfig.toml."
+  mapfile -t PAIRS < <(printf '%s\n' "$PAIRS_TEXT" | tr -d '\r')
+  [[ ${#PAIRS[@]} -gt 0 && -n "${PAIRS[0]}" ]] || die "samconfig.toml [foundation] parameter_overrides is empty."
+  for pair in "${PAIRS[@]}"; do
+    [[ "$pair" =~ ^[A-Za-z0-9]+=[A-Za-z0-9@._:/+-]+$ ]] \
+      || die "samconfig.toml [foundation] parameter_overrides: ${pair%%=*} is not a plain Key=Value argument."
+  done
+  FOUNDATION_ARGS=(--parameter-overrides "${PAIRS[@]}" "SlackWebhookUrl=$SLACK_WEBHOOK_URL")
+  echo "Foundation parameters: samconfig.toml [foundation] plus SlackWebhookUrl (NoEcho)."
+else
+  log "SLACK_WEBHOOK_URL is not set: any stored Slack webhook is kept unchanged"
+fi
+
 log "Validating templates"
 awsq cloudformation validate-template --template-body file://foundation.yaml \
   --query Description >/dev/null && echo "foundation.yaml: valid"
@@ -76,7 +130,9 @@ fi
 
 # ---------- Deploy, foundation first ----------
 log "Deploying $FOUNDATION_STACK"
-"$SAM" deploy --config-env foundation "${DEPLOY_FLAGS[@]}"
+# No MSYS2_ARG_CONV_EXCL / MSYS_NO_PATHCONV: not needed, because Git Bash passes
+# the ARN and URL values to SAM unchanged (Step 3.8b, checked with --debug).
+"$SAM" deploy --config-env foundation "${DEPLOY_FLAGS[@]}" "${FOUNDATION_ARGS[@]}"
 
 log "Deploying $FRAMEWORK_STACK"
 "$SAM" deploy --config-env framework "${DEPLOY_FLAGS[@]}"

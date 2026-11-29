@@ -6,8 +6,8 @@ Description: >-
   trusting lambda.amazonaws.com only. Phase 2: finops-common layer and the
   scanners. Phase 3: finops-remediator (Step 3.4 DRY_RUN, Step 3.5 APPROVAL,
   Step 3.6 actions and ACTIVE), EventBridge Scheduler schedules, the error
-  alarms, the approvals table, the approval handler and (Step 3.7) the anomaly
-  processor. Slack follows in Step 3.8.
+  alarms, the approvals table, the approval handler, (Step 3.7) the anomaly
+  processor and (Step 3.8, W11) the Slack notifier, behind EnableSlack.
 
 # Deviation D4 (temporary): resources that later phases create are referenced
 # by ARNs built from the plan's fixed names (!Sub), because their foundation
@@ -27,8 +27,9 @@ Description: >-
 # !GetAtt ApprovalsTable.Arn (remediator and approval handler roles).
 # Step 3.5b: approval handler log group from !GetAtt. The handler's
 # InvokeRemediator ARN stays a fixed name for good: !GetAtt would be circular.
-# Step 3.7: anomaly processor log group from !GetAtt. Left: finops/slack-webhook
-# (Step 3.8), reporter and Slack notifier log groups (Step 3.8, Phase 4).
+# Step 3.7: anomaly processor log group from !GetAtt. Step 3.8: finops/slack-webhook
+# imported from ${FoundationStackName}-SlackWebhookSecretArn and the Slack
+# notifier log group from !GetAtt. Left: the reporter log group (Phase 4).
 
 Parameters:
   FoundationStackName:
@@ -45,7 +46,10 @@ Parameters:
     Default: LAB
   EnableSlack:
     Type: String
-    Description: true creates the Slack notifier role (and, from W11, its Lambda).
+    Description: >-
+      true creates finops-slack-notifier (W11, R11) with its role, log group and
+      alarm. finops-foundation must be deployed with EnableSlack=true first,
+      because this stack imports its SlackWebhookSecretArn export.
     AllowedValues: ["true", "false"]
     Default: "false"
   Profile:
@@ -946,8 +950,8 @@ Resources:
 
   # =====================================================================
   # Slack notifier role (W11, only if EnableSlack). Reads its webhook
-  # secret only. "??????" matches the 6-character suffix Secrets Manager
-  # adds to every secret ARN.
+  # secret only: the exact ARN imported from the foundation (Step 3.8, the
+  # Slack part of D4), not a finops/slack-webhook-?????? pattern.
   # =====================================================================
   SlackNotifierRole:
     Type: AWS::IAM::Role
@@ -969,13 +973,53 @@ Resources:
               - Sid: ReadSlackWebhook
                 Effect: Allow
                 Action: secretsmanager:GetSecretValue
-                Resource: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:finops/slack-webhook-??????"
+                Resource:
+                  Fn::ImportValue: !Sub "${FoundationStackName}-SlackWebhookSecretArn"
               - Sid: OwnLogGroup
                 Effect: Allow
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-slack-notifier:*"
+                Resource: !GetAtt SlackNotifierLogGroup.Arn
+
+  SlackNotifierLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: SlackEnabled
+    Properties:
+      LogGroupName: /aws/lambda/finops-slack-notifier
+      RetentionInDays: 30
+
+  # Subscribed to finops-alerts only, so it receives exactly what the alert
+  # email receives (digests, failure alerts, anomalies, error alarms). Never
+  # subscribed to finops-approvals: approval links stay email-only. The SAM
+  # SNS event creates the Lambda subscription and the sns.amazonaws.com invoke
+  # permission for that topic only. Event-driven, so failed posts are retried
+  # twice, as for the anomaly processor.
+  SlackNotifierFunction:
+    Type: AWS::Serverless::Function
+    Condition: SlackEnabled
+    Properties:
+      FunctionName: finops-slack-notifier
+      Description: Posts every finops-alerts message to the Slack channel through the incoming webhook in finops/slack-webhook (approval links are never sent to Slack).
+      CodeUri: src/slack_notifier/
+      Role: !GetAtt SlackNotifierRole.Arn
+      MemorySize: 128
+      Timeout: 15
+      LoggingConfig:
+        LogGroup: !Ref SlackNotifierLogGroup
+        LogFormat: Text
+      EventInvokeConfig:
+        MaximumRetryAttempts: 2
+      Environment:
+        Variables:
+          SLACK_SECRET_ARN:
+            Fn::ImportValue: !Sub "${FoundationStackName}-SlackWebhookSecretArn"
+      Events:
+        Alerts:
+          Type: SNS
+          Properties:
+            Topic:
+              Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
 
   # =====================================================================
   # EventBridge Scheduler (Phase 3, Step 3.4). Timezone Asia/Kuala_Lumpur.
@@ -1240,6 +1284,29 @@ Resources:
       AlarmActions:
         - Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
 
+  # Step 3.8 (design choice, not in the plan's alarm list): the fourth alarm,
+  # 8 of the 10 free alarm metrics. It cannot loop: CloudWatch notifies only on a state change,
+  # so a Slack outage sends one alarm email (and one failed Slack post).
+  SlackNotifierErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: SlackEnabled
+    Properties:
+      AlarmName: finops-slack-notifier-errors
+      AlarmDescription: finops-slack-notifier reported a Lambda error (an alert could not be posted to Slack; the email was still sent).
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref SlackNotifierFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
+
 Outputs:
   CommonLayerArn:
     Description: finops-common layer version ARN
@@ -1259,6 +1326,9 @@ Outputs:
     Value: !Ref ApprovalHandlerFunction
   AnomalyProcessorFunctionName:
     Value: !Ref AnomalyProcessorFunction
+  SlackNotifierFunctionName:
+    Condition: SlackEnabled
+    Value: !Ref SlackNotifierFunction
   ApprovalUrl:
     Description: finops-approval-handler function URL (approval links are built on it)
     Value: !GetAtt ApprovalHandlerFunctionUrl.FunctionUrl

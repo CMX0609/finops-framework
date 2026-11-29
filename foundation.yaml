@@ -5,7 +5,8 @@ Description: >-
   Phase 1, parts 1-3: alert topics, anomaly subscription, budget, signing key,
   audit bucket, CloudTrail trail, AWS Config recorder and rules.
   Phase 2: finops-resource-state table (Deviation D7, sort key waste_type).
-  Phase 3: reports bucket (findings/, anomalies/) and finops-approvals topic.
+  Phase 3: reports bucket (findings/, anomalies/) and finops-approvals topic;
+  (Step 3.8, W11) finops/slack-webhook when EnableSlack=true.
 
 Parameters:
   AlertEmail:
@@ -42,6 +43,20 @@ Parameters:
     Description: true creates the default AWS Config recorder, delivery channel and the three managed rules in this region.
     AllowedValues: ["true", "false"]
     Default: "true"
+  EnableSlack:
+    Type: String
+    Description: true stores the Slack incoming-webhook URL in finops/slack-webhook and exports its ARN (W11, R11). Set the framework stack's EnableSlack to the same value.
+    AllowedValues: ["true", "false"]
+    Default: "false"
+  # Never in samconfig.toml. deploy.sh passes it only when SLACK_WEBHOOK_URL is
+  # exported; otherwise SAM sends UsePreviousValue, which keeps the stored value.
+  SlackWebhookUrl:
+    Type: String
+    NoEcho: true
+    Description: Slack incoming-webhook URL, supplied by deploy.sh from SLACK_WEBHOOK_URL. Empty when EnableSlack=false.
+    Default: ""
+    AllowedPattern: '^$|^https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+$'
+    ConstraintDescription: Must be empty or a Slack incoming-webhook URL (https://hooks.slack.com/services/...).
 
 Rules:
   ExistingMonitorRequired:
@@ -51,6 +66,11 @@ Rules:
     Assertions:
       - Assert: !Not [!Equals [!Ref ExistingMonitorArn, ""]]
         AssertDescription: ExistingMonitorArn must be set when CreateAnomalyMonitor=false.
+  SlackWebhookRequired:
+    RuleCondition: !Equals [!Ref EnableSlack, "true"]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref SlackWebhookUrl, ""]]
+        AssertDescription: SlackWebhookUrl must be set when EnableSlack=true. Export SLACK_WEBHOOK_URL (read -rs) and run deploy.sh.
 
 Conditions:
   IsAccountWide: !Equals [!Ref CreateAccountWide, "true"]
@@ -59,6 +79,7 @@ Conditions:
     - !Equals [!Ref CreateAnomalyMonitor, "true"]
   ProtectAudit: !Equals [!Ref ProtectAuditRecords, "true"]
   CreateConfig: !Equals [!Ref CreateConfigRecorder, "true"]
+  SlackEnabled: !Equals [!Ref EnableSlack, "true"]
 
 Resources:
   # ---------- Alerts topic (every mode sends finding alerts) ----------
@@ -198,6 +219,18 @@ Resources:
       GenerateSecretString:
         PasswordLength: 64
         ExcludePunctuation: true
+
+  # ---------- Slack webhook (W11, only if EnableSlack) ----------
+  # Separate from the signing key, so setting or changing it never changes
+  # approval links. No Retain policy, unlike the signing key: the URL can always
+  # be supplied again, and an orphaned copy would keep a live credential.
+  SlackWebhookSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: SlackEnabled
+    Properties:
+      Name: finops/slack-webhook
+      Description: Slack incoming-webhook URL for finops-slack-notifier. Set only through deploy.sh (SLACK_WEBHOOK_URL).
+      SecretString: !Ref SlackWebhookUrl
 
   # ---------- Audit bucket (CloudTrail, Config, remediation audit records) ----------
   AuditBucket:
@@ -510,3 +543,9 @@ Outputs:
     Value: !Ref ApprovalsTopic
     Export:
       Name: !Sub "${AWS::StackName}-ApprovalsTopicArn"
+  SlackWebhookSecretArn:
+    Condition: SlackEnabled
+    Description: ARN of finops/slack-webhook (only when EnableSlack=true)
+    Value: !Ref SlackWebhookSecret
+    Export:
+      Name: !Sub "${AWS::StackName}-SlackWebhookSecretArn"
