@@ -27,9 +27,15 @@
 # secret. A first deploy with EnableSlack=true needs the variable; without it
 # the foundation's SlackWebhookRequired rule stops the deploy.
 #
+# Dashboard page (Phase 4, Step 4.4, design document 14.4): when the
+# foundation has a dashboard distribution (CreateDashboard=true), the three
+# files in dashboard/ are copied to dashboard/ in the reports bucket after
+# both stacks deploy. Only those three keys are written; data.json belongs to
+# finops-reporter and is never touched, and nothing is deleted.
+#
 # Phase notes:
 #   Phase 4: region and test-deployment overrides for the us-east-1
-#   clean-deploy test are added when that test is built.
+#   clean-deploy test are added when that test is built (Step 4.6).
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
@@ -57,7 +63,7 @@ else
 fi
 command -v aws >/dev/null 2>&1 || die "AWS CLI not found on PATH."
 
-for f in samconfig.toml foundation.yaml template.yaml; do
+for f in samconfig.toml foundation.yaml template.yaml dashboard/index.html dashboard/app.js dashboard/chart.umd.min.js; do
   [[ -f "$f" ]] || die "$f not found. Run from the repository root."
 done
 
@@ -136,6 +142,30 @@ log "Deploying $FOUNDATION_STACK"
 
 log "Deploying $FRAMEWORK_STACK"
 "$SAM" deploy --config-env framework "${DEPLOY_FLAGS[@]}"
+
+# ---------- Dashboard page (Step 4.4) ----------
+DIST_ID="$(awsq cloudformation describe-stacks --stack-name "$FOUNDATION_STACK" \
+  --query "Stacks[0].Outputs[?OutputKey=='DashboardDistributionId'].OutputValue")"
+if [[ -n "$DIST_ID" && "$DIST_ID" != "None" ]]; then
+  REPORTS_BUCKET="$(awsq cloudformation describe-stacks --stack-name "$FOUNDATION_STACK" \
+    --query "Stacks[0].Outputs[?OutputKey=='ReportsBucketName'].OutputValue")"
+  DASHBOARD_URL="$(awsq cloudformation describe-stacks --stack-name "$FOUNDATION_STACK" \
+    --query "Stacks[0].Outputs[?OutputKey=='DashboardUrl'].OutputValue")"
+  [[ -n "$REPORTS_BUCKET" && "$REPORTS_BUCKET" != "None" ]] || die "No ReportsBucketName output on $FOUNDATION_STACK."
+  log "Uploading the dashboard page to s3://$REPORTS_BUCKET/dashboard/"
+  # index.html and app.js: CloudFront and browsers keep them 5 minutes, so a
+  # new page shows within 5 minutes of a deploy. Chart.js is a pinned copy
+  # (version in the file's banner and in design document 14.4): 1 day.
+  aws s3 cp dashboard/index.html "s3://$REPORTS_BUCKET/dashboard/index.html" --region "$REGION" \
+    --content-type "text/html; charset=utf-8" --cache-control "max-age=300" --only-show-errors
+  aws s3 cp dashboard/app.js "s3://$REPORTS_BUCKET/dashboard/app.js" --region "$REGION" \
+    --content-type "text/javascript; charset=utf-8" --cache-control "max-age=300" --only-show-errors
+  aws s3 cp dashboard/chart.umd.min.js "s3://$REPORTS_BUCKET/dashboard/chart.umd.min.js" --region "$REGION" \
+    --content-type "text/javascript; charset=utf-8" --cache-control "max-age=86400" --only-show-errors
+  echo "Dashboard: $DASHBOARD_URL"
+else
+  log "No dashboard distribution (CreateDashboard=false): dashboard page not uploaded"
+fi
 
 # ---------- Summary ----------
 log "Stack status"
