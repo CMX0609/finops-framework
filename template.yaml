@@ -8,6 +8,7 @@ Description: >-
   Step 3.6 actions and ACTIVE), EventBridge Scheduler schedules, the error
   alarms, the approvals table, the approval handler, (Step 3.7) the anomaly
   processor and (Step 3.8, W11) the Slack notifier, behind EnableSlack.
+  Phase 4 (Step 4.3): finops-reporter, its weekly schedule and alarm.
 
 # Deviation D4 (temporary): resources that later phases create are referenced
 # by ARNs built from the plan's fixed names (!Sub), because their foundation
@@ -29,7 +30,8 @@ Description: >-
 # InvokeRemediator ARN stays a fixed name for good: !GetAtt would be circular.
 # Step 3.7: anomaly processor log group from !GetAtt. Step 3.8: finops/slack-webhook
 # imported from ${FoundationStackName}-SlackWebhookSecretArn and the Slack
-# notifier log group from !GetAtt. Left: the reporter log group (Phase 4).
+# notifier log group from !GetAtt. Step 4.3: the reporter log group from
+# !GetAtt ReporterLogGroup.Arn, the last one: D4 closed.
 
 Parameters:
   FoundationStackName:
@@ -936,6 +938,30 @@ Resources:
                     - "${ReportsBucketArn}/dashboard/*"
                     - ReportsBucketArn:
                         Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketArn"
+              # Step 4.3 (design document 14.3): anomaly history and the
+              # scenario estate file. List only under those two prefixes.
+              - Sid: ListAnomaliesAndEstate
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource:
+                  Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketArn"
+                Condition:
+                  StringLike:
+                    s3:prefix:
+                      - anomalies/*
+                      - costs/estate/*
+              - Sid: ReadAnomaliesAndEstate
+                Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub
+                    - "${ReportsBucketArn}/anomalies/*"
+                    - ReportsBucketArn:
+                        Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketArn"
+                  - !Sub
+                    - "${ReportsBucketArn}/costs/estate/*"
+                    - ReportsBucketArn:
+                        Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketArn"
               - Sid: PublishAlerts
                 Effect: Allow
                 Action: sns:Publish
@@ -946,7 +972,41 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/finops-reporter:*"
+                Resource: !GetAtt ReporterLogGroup.Arn
+
+  ReporterLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/finops-reporter
+      RetentionInDays: 30
+
+  # Weekly report (design document 14.3). Retries 0: a retry could send a
+  # second summary email; a failure shows through finops-reporter-errors.
+  ReporterFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: finops-reporter
+      Description: Weekly report. Cost Explorer spend, waste and savings from the state table, anomaly history, recovery rate; writes costs/ and dashboard/data.json and emails a summary to finops-alerts.
+      CodeUri: src/reporter/
+      Role: !GetAtt ReporterRole.Arn
+      MemorySize: 256
+      Timeout: 120
+      LoggingConfig:
+        LogGroup: !Ref ReporterLogGroup
+        LogFormat: Text
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Environment:
+        Variables:
+          MODE: !Ref Mode
+          SAFETY_PROFILE: !Ref SafetyProfile
+          ALLOW_AUTO_DESTRUCTIVE: !Ref AllowAutoDestructive
+          ALERTS_TOPIC_ARN:
+            Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
+          REPORTS_BUCKET:
+            Fn::ImportValue: !Sub "${FoundationStackName}-ReportsBucketName"
+          DASHBOARD_URL:
+            Fn::ImportValue: !Sub "${FoundationStackName}-DashboardUrl"
 
   # =====================================================================
   # Slack notifier role (W11, only if EnableSlack). Reads its webhook
@@ -1031,7 +1091,7 @@ Resources:
   SchedulerRole:
     Type: AWS::IAM::Role
     Properties:
-      Description: EventBridge Scheduler execution role (invokes the six scheduled finops functions only)
+      Description: EventBridge Scheduler execution role (invokes the seven scheduled finops functions only)
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -1057,6 +1117,7 @@ Resources:
                   - !GetAtt ScannerRdsFunction.Arn
                   - !GetAtt ScannerTagsFunction.Arn
                   - !GetAtt RemediatorFunction.Arn
+                  - !GetAtt ReporterFunction.Arn
 
   ScanEc2Schedule:
     Type: AWS::Scheduler::Schedule
@@ -1160,6 +1221,26 @@ Resources:
       State: ENABLED
       Target:
         Arn: !GetAtt RemediatorFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"source": "schedule"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 900
+
+  # Step 4.3: weekly in both profiles (design document 14.3, decision 4).
+  # Checks under TEST invoke finops-reporter by hand.
+  ReportSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: finops-report
+      Description: Runs finops-reporter every Monday at 02:00
+      ScheduleExpression: "cron(0 2 ? * MON *)"
+      ScheduleExpressionTimezone: Asia/Kuala_Lumpur
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      State: ENABLED
+      Target:
+        Arn: !GetAtt ReporterFunction.Arn
         RoleArn: !GetAtt SchedulerRole.Arn
         Input: '{"source": "schedule"}'
         RetryPolicy:
@@ -1284,6 +1365,27 @@ Resources:
       AlarmActions:
         - Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
 
+  # Step 4.3 (design choice, not in the plan's alarm list): the fifth alarm,
+  # 9 of the 10 free alarm metrics.
+  ReporterErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: finops-reporter-errors
+      AlarmDescription: finops-reporter reported a Lambda error (the weekly report or its email was not completed).
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ReporterFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - Fn::ImportValue: !Sub "${FoundationStackName}-AlertsTopicArn"
+
   # Step 3.8 (design choice, not in the plan's alarm list): the fourth alarm,
   # 8 of the 10 free alarm metrics. It cannot loop: CloudWatch notifies only on a state change,
   # so a Slack outage sends one alarm email (and one failed Slack post).
@@ -1326,6 +1428,8 @@ Outputs:
     Value: !Ref ApprovalHandlerFunction
   AnomalyProcessorFunctionName:
     Value: !Ref AnomalyProcessorFunction
+  ReporterFunctionName:
+    Value: !Ref ReporterFunction
   SlackNotifierFunctionName:
     Condition: SlackEnabled
     Value: !Ref SlackNotifierFunction

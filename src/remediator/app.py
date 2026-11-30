@@ -468,7 +468,8 @@ class ScheduledRun(Run):
             if self.s.mode == c.MODE_DRY_RUN:
                 follow = f"would {plan.action} (no action in DRY_RUN)"
             elif plan.gate == c.GATE_NONE:
-                follow = f"{plan.action} (alert only)"
+                # open issue 18: no "alert-only (alert only)" when the plan itself is alert-only
+                follow = "alert only" if plan.action == c.ACTION_ALERT_ONLY else f"{plan.action} (alert only)"
             elif plan.gate == c.GATE_AUTO:
                 follow = f"{plan.action} (automatic, after a live re-check)"
             else:

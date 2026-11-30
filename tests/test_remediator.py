@@ -222,3 +222,14 @@ def test_approval_and_active_alert_then_claim_tag_findings_at_once(store, state_
     [msg] = digests(infra)
     assert f"- {mode} (LAB)" in msg["Subject"]
     assert "tag (automatic, after a live re-check)" in msg["Message"]
+
+
+def test_production_digest_says_alert_only_once(store, state_table, log, infra):
+    """Open issue 18: under PRODUCTION the plan for a loose volume is itself
+    alert-only, so the digest says "alert only", not "alert-only (alert only)"."""
+    put(state_table, VOL, c.WASTE_EBS_UNATTACHED, est_daily_cost_usd=0.003156)
+    summary = run(store, log, infra, s=settings(MODE="APPROVAL", SAFETY_PROFILE="PRODUCTION"))
+    assert summary["alerted"] == 1 and summary["claimed"] == 0
+    [msg] = digests(infra)
+    assert "   Action that would follow: alert only\n" in msg["Message"]
+    assert "alert-only (alert only)" not in msg["Message"]

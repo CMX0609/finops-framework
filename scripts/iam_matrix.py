@@ -4,7 +4,8 @@ Least-privilege matrix for the finops-framework IAM roles (Plan 6.0_Final, M1;
 extended in Step 3.6g with SchedulerRole and the approval handler's function-URL
 era cases, closing open issue 13; Step 3.8: the Slack notifier is checked on the
 real finops/slack-webhook ARN from the foundation export, plus a look-alike
-secret with another suffix that must be denied).
+secret with another suffix that must be denied; Step 4.3: the reporter's reads
+of anomalies/ and costs/estate/, and SchedulerRole invoking finops-reporter).
 
 Runs every role through the IAM policy simulator (SimulatePrincipalPolicy,
 the API behind `aws iam simulate-principal-policy`) with a list of calls that
@@ -104,7 +105,7 @@ def build_cases(acct, region, fnd):
     handler_fn = f"arn:aws:lambda:{r}:{acct}:function:finops-approval-handler"
     scheduled_fns = [f"arn:aws:lambda:{r}:{acct}:function:{n}" for n in (
         "finops-scanner-ec2", "finops-scanner-ebs", "finops-scanner-eip",
-        "finops-scanner-rds", "finops-scanner-tags", "finops-remediator")]
+        "finops-scanner-rds", "finops-scanner-tags", "finops-remediator", "finops-reporter")]
     other_fn = f"arn:aws:lambda:{r}:{acct}:function:not-a-finops-function"
     rule = f"arn:aws:config:{r}:{acct}:config-rule/config-rule-abc123"
     zone = "arn:aws:route53:::hostedzone/Z0123456789ABCDEFGHIJ"
@@ -294,6 +295,18 @@ def build_cases(acct, region, fnd):
     add(p, "s3:PutObject", f"{reports}/dashboard/data.json", ALLOW)
     add(p, "s3:PutObject", f"{reports}/findings/year=2026/month=11/day=22/run.jsonl", DENY)
     add(p, "sns:Publish", alerts, ALLOW)
+    # Step 4.3 (design document 14.3): list and read anomalies/ and costs/estate/ only
+    add(p, "s3:ListBucket", reports, ALLOW, (("s3:prefix", "anomalies/"),))
+    add(p, "s3:ListBucket", reports, ALLOW, (("s3:prefix", "costs/estate/"),))
+    add(p, "s3:ListBucket", reports, DENY, (("s3:prefix", "findings/"),))
+    add(p, "s3:ListBucket", reports, DENY, (("s3:prefix", "costs/"),))
+    add(p, "s3:GetObject", f"{reports}/anomalies/year=2026/month=11/day=27/anomaly-x.json", ALLOW)
+    add(p, "s3:GetObject", f"{reports}/costs/estate/estate-20261201T000000Z.json", ALLOW)
+    add(p, "s3:GetObject", f"{reports}/findings/year=2026/month=11/day=22/run.jsonl", DENY)
+    add(p, "s3:GetObject", f"{reports}/costs/year=2026/month=12/day=07/ce-x.json", DENY)
+    add(p, "s3:GetObject", f"{audit}/remediation-audit/x.json", DENY)
+    add(p, "s3:DeleteObject", f"{reports}/dashboard/data.json", DENY)
+    add(p, "lambda:InvokeFunction", remediator_fn, DENY)
     own_logs(p)
 
     # ---------------- Slack notifier ----------------
@@ -306,7 +319,7 @@ def build_cases(acct, region, fnd):
     own_logs(n)
 
     # ---------------- Scheduler (EventBridge Scheduler execution role) ----------------
-    # Invokes the five scanners and the remediator only (Step 3.4).
+    # Invokes the five scanners and the remediator (Step 3.4) and the reporter (Step 4.3) only.
     # It has no log group of its own, so own_logs() does not apply.
     c = "Scheduler"
     for fn in scheduled_fns:

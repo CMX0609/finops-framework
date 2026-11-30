@@ -801,6 +801,8 @@ ReporterRole changes (decision 3 and Section 14.5):
 
 SchedulerRole gains lambda:InvokeFunction on finops-reporter. scripts/iam_matrix.py gains the new allowed cases plus denied ones: GetObject on findings/ and remediation-audit/, ListBucket on findings/, any ec2 or rds write, invoking anything other than the reporter from SchedulerRole's new statement. The matrix re-runs under LAB after Step 4.3.
 
+Built and deployed 2026-11-30 (Step 4.3, 19:05 MYT): change set + ReporterFunction, ReporterFunctionEventInvokeConfig, ReporterLogGroup, ReportSchedule, ReporterErrorsAlarm; * ReporterRole, SchedulerRole, RemediatorFunction (open issue 18 wording); dynamic * on the six existing schedules. D4 closed: the reporter log group is now !GetAtt. IAM matrix 334 of 334 under LAB. Tests 507. First live run 11:25:19Z (run 5d0b55d4-9fe): costs/ file written; data.json served by CloudFront with no-store and a cache miss on every request; email and Slack summary identical, every figure equal to data.json; record counts equal to a table scan. Cost Explorer returns all 90 days, zero where nothing was billed. Evidence: docs/evidence/reporter-first-run-20261130.md.
+
 ### 14.4 Dashboard page (Step 4.4)
 
 Decision 2: the page lives in the repository's dashboard/ folder as index.html, app.js and a pinned copy of Chart.js 4 (chart.umd.min.js, MIT licence, version and checksum recorded in this section at Step 4.4). deploy.sh uploads these three files to dashboard/ in the reports bucket after the foundation deploy, only when CreateDashboard is true, with explicit content types. It never writes data.json and never deletes. R10 stays one command, and the page makes no request outside its own origin.
