@@ -2,7 +2,7 @@
 
 Project: Event-driven serverless FinOps framework on AWS (FYP, TP071180 Chai Ming Xuan)
 Build specification: FYP Development Plan 6.0_Final. Intent: Investigation Report (IR).
-Status: Phase 1 (M1 design), updated in Phases 2 and 3. First written 2026-11-22. Account 048792022733, home region ap-southeast-1.
+Status: Phase 1 (M1 design), updated in Phases 2, 3 and 4. First written 2026-11-22. Account 048792022733, home region ap-southeast-1.
 
 This document holds every number and rule the code is built against, so they can be checked here instead of being read out of the source. Section 3.1.3 of the IR asks for exactly that: thresholds written down with their observation windows where a supervisor can see them. When a later phase changes a value, the change goes here first.
 
@@ -719,7 +719,7 @@ As built: a new module, finops_common/text.py (layer 1.4.0), holds SUBJECT_MAX_B
 
 | Subject | Longest case | As sent |
 | --- | --- | --- |
-| Digest | "[finops] N new findings - APPROVAL (PRODUCTION)" | Under 50 bytes, never cut |
+| Digest | "[finops] N new findings - APPROVAL (PRODUCTION)" | About 50 bytes, never cut |
 | Approval needed | snapshot-and-delete for a 63-character RDS name: 109 bytes | 99 bytes: the first 50 characters of the name, then "…" |
 | Action failed | The same case: 107 bytes | 99 bytes: the first 52 characters of the name, then "…" |
 | Cost anomaly | As in Section 13.11 | At most 99 bytes, the service name shortened, the region kept |
@@ -729,3 +729,96 @@ Tests: tests/test_common_text.py has 12 cases: the layer version, the six shorte
 Deploy (2026-11-30 15:27 MYT, DEPLOY_CONFIRM=true): the layer is now finops-common:6. The change set was + CommonLayere374240cee, - CommonLayer36e230bb54, * the nine functions, dynamic * on the six schedules and SchedulerRole, and dynamic * with Replacement Conditional on the two Lambda SNS subscriptions (AnomalyProcessorFunctionAnomalyRaw, SlackNotifierFunctionAlerts). Those two rows appear whenever their function is modified. SAM sets each subscription's Endpoint to !GetAtt <Function>.Arn, and a changed Endpoint would replace the subscription. The function ARN does not change in an update, so nothing was replaced: both subscription ARNs were the same before and after, and CloudFormation logged events only for the layer and the nine functions.
 
 Live check: test volume vol-030a0eae4609aaf39 (finops-test=true) was detected at 08:09:30Z. Scheduled run c26b0d30-847 (08:15:04Z, layer :6) sent "[finops] 1 new finding - ACTIVE (LAB)", and the text was identical in email and Slack. The volume was deleted before its 1-hour TEST grace ended, so no approval request was sent. Evidence: docs/evidence/subject-limit-i23-20261130.md.
+
+---
+
+## 14. Phase 4: reporting, dashboard and packaging (design approved 2026-11-30)
+
+Phase 4 makes the savings visible through a weekly report and a dashboard, and proves R10: the framework stack can be deleted and redeployed with one command, a second region can be deployed and removed cleanly, and the foundation keeps every record throughout. Already in place from Phase 3: the reports bucket with the plan's settings (Step 3.2), all 14 framework parameters, and the foundation's Slack parameters and rule. Decisions below marked "(choice)" are not set by the plan.
+
+### 14.1 Build order
+
+| Step | Content | M4 exit bullet |
+| --- | --- | --- |
+| 4.2 | Foundation: CreateDashboard, Origin Access Control, distribution finops-dashboard, reports bucket policy, exports | Dashboard through CloudFront, bucket private |
+| 4.3 | finops-reporter: code, tests, function, log group, schedule, alarm, role changes, IAM matrix | Weekly summary matches data.json |
+| 4.4 | Dashboard page and Chart.js, uploaded by deploy.sh | Dashboard loads; a new data.json shows on the next load |
+| 4.5 | scenarios/template.yaml, scenarios/estate.py, teardown-scenarios.sh | Scenario template in both regions, removed by teardown-scenarios.sh |
+| 4.6 | deploy.sh region and test-deployment overrides (open issue 6), teardown-test-region.sh, us-east-1 clean deploy and teardown | us-east-1 bullets |
+| 4.7 | sam delete finops-framework, then ./deploy.sh | Delete and redeploy keeps history, audit records and subscriptions |
+| 4.8 | Amazon Quick trial: screenshots, then cancel | Quick cancelled |
+
+Decision 5 (2026-11-30): Step 4.8 runs after the first Phase 5 scenario sessions, when findings/ holds real records, which is what the plan's "once findings/ holds real records" asks. M4 is signed off with only that bullet open, and the bullet closes when the cancellation is confirmed. Open issue 20 (Profile STANDARD, RdsEscalateAfterStops 3) waits until after Phase 5, which needs TEST. Step 4.7 redeploys with the samconfig values in force at the time.
+
+### 14.2 Dashboard hosting (foundation, Step 4.2)
+
+| Item | Setting |
+| --- | --- |
+| Parameter | CreateDashboard, "true" or "false", default "true". Condition CreateDash. The us-east-1 test sets "false" |
+| Origin Access Control | AWS::CloudFront::OriginAccessControl, name finops-dashboard-${AWS::Region} (names are unique per account), origin type s3, signing always, sigv4. If CreateDash |
+| Distribution | AWS::CloudFront::Distribution, comment finops-dashboard. One origin: the reports bucket's regional domain name with the OAC and OriginPath /dashboard, so a viewer path /index.html reads dashboard/index.html and nothing outside dashboard/ can be addressed. DefaultRootObject index.html. Default behaviour: CachingOptimized managed policy (658327ea-f89d-4fab-a63d-7e88639e58f6). Second behaviour, path /data.json (the object dashboard/data.json): CachingDisabled managed policy (4135ea2d-6df8-44a3-9df3-4b5a84be39ad), as the plan says. Both: GET and HEAD only, redirect-to-https, compress on. Default CloudFront certificate, HTTP/2 and 3, IPv6 on. PriceClass_200 (choice): viewers in Malaysia are served from Asian edge locations. If CreateDash |
+| Bucket policy | New ReportsBucketPolicy, if CreateDash: allow cloudfront.amazonaws.com s3:GetObject on arn:aws:s3:::finops-reports-<account>-<region>/dashboard/* only, with StringEquals AWS:SourceArn on this distribution's ARN (choice: the plan names the bucket as the origin; limiting the grant to dashboard/* keeps findings/, anomalies/ and costs/ unreadable even through CloudFront). A service principal with a SourceArn condition is not public, so Block Public Access stays fully on |
+| Missing objects | No s3:ListBucket for CloudFront, so a missing key returns 403, not 404. The page handles a missing data.json (Section 14.4) |
+| Exports | DashboardDistributionId (if CreateDash) and DashboardUrl, always exported: https://<domain>/ or the word none when CreateDash is false. An export cannot be empty, and an always-present export lets the reporter import it in every region |
+| Cost | CloudFront's always-free allowance (1 TB out, 10 million requests a month) covers the dashboard |
+
+### 14.3 finops-reporter (framework, Step 4.3)
+
+| Item | Setting |
+| --- | --- |
+| Function | finops-reporter, python3.12, arm64, layer finops-common, ReporterRole, 256 MB, 120 s (choice) |
+| Log group | /aws/lambda/finops-reporter, 30 days, created by the stack. The role's log permission becomes !GetAtt ReporterLogGroup.Arn, which removes the last !Sub-built ARN and closes D4 |
+| Schedule | finops-report, cron(0 2 ? * MON *), Asia/Kuala_Lumpur, in both profiles (decision 4: a weekly summary is not sent hourly under TEST; checks invoke the function by hand). Input {"source": "schedule"}. SchedulerRole may also invoke finops-reporter |
+| Retries | EventInvokeConfig MaximumRetryAttempts 0 (choice): a retry could send a second summary email. A failure shows through the alarm instead |
+| Alarm | finops-reporter-errors, the same shape as the other four, to finops-alerts (choice). 9 of the 10 free alarm metrics |
+| Environment | REPORTS_BUCKET and ALERTS_TOPIC_ARN (imports), DASHBOARD_URL (import of DashboardUrl), plus Globals (STATE_TABLE_NAME, PROFILE and others) |
+
+One run, in order. Any failure raises, so a half-built report is never written and the alarm fires:
+
+1. **Costs.** One Cost Explorer GetCostAndUsage call (client in us-east-1): the 90 days before today (UTC, end exclusive), granularity DAILY, metric UnblendedCost, grouped by SERVICE, filtered to RECORD_TYPE Usage so the account's credits do not cancel the spend line. Further pages are followed if NextPageToken comes back (each page is one $0.01 request). The raw responses are saved to costs/year=/month=/day=/ce-<UTC time>-<run id>.json.
+2. **State table.** Query status-index once per status and sum, from the static price table's figures already on each record:
+   - open waste (DETECTED, IN_PROGRESS, PENDING_APPROVAL, REJECTED, SNAPSHOT_PENDING, FAILED): count and estimated monthly cost by waste type, untagged findings using untagged_daily_cost_usd as the remediator does;
+   - removed waste (REMEDIATED): est_monthly_saving_usd by waste type, and a cumulative line by remediated_at date. Untagged findings save 0, as Section 10 says;
+   - EXCLUDED: reported as history, count and cost, never as waste still to remove, because the record stays EXCLUDED after its resource is deleted (open issue 11);
+   - RESOLVED: count only.
+   A REMEDIATED untagged record is never re-raised if the tag is removed later (open issue 19). The report notes this as a limitation and does not try to correct for it.
+3. **Anomalies** (decision 3). List anomalies/ and read each record. Group by anomaly_id and keep the latest record of each, because AWS repeats alerts while an anomaly continues (open issue 22). Leave out subscription_name finops-m3-sample (the D9 sample) and count anomaly-unparsed records separately. History shown: anomaly start date, service, region, largest impact. Reading every key is fine at this scale. Past 1,000 keys the reporter reads only the newest 1,000 and says so in data.json.
+4. **Recovery rate** (decision 1, Section 14.5).
+5. **dashboard/data.json**, Content-Type application/json, Cache-Control no-store. Written before the email, so the email never reports figures the dashboard lacks.
+6. **Weekly summary email** to finops-alerts (so Slack gets it too), subject "[finops] Weekly summary - <YYYY-MM-DD>" through sns_subject(). Every figure in it is taken from the same object that was written to data.json, which is what makes the M4 check "figures matching data.json" exact. Body: spend over the last 7 and 30 days, open waste, removed waste and cumulative saving, recovery rate with its estate, anomalies, the record counts, mode and profiles, and the dashboard URL.
+
+data.json carries schema_version 1, generated_at, run_id, mode, safety_profile, profile, price_table_date, and one block per chart: spend (dates and the top 8 services plus "Other"), waste_by_category, savings (cumulative series and total), recovery, anomalies and counts by status.
+
+ReporterRole changes (decision 3 and Section 14.5):
+
+| Change | Statement |
+| --- | --- |
+| Add | s3:ListBucket on the reports bucket with s3:prefix limited to anomalies/ and costs/estate/ |
+| Add | s3:GetObject on anomalies/* and costs/estate/* |
+| Unchanged | ce:GetCostAndUsage, dynamodb:Query on the state table and status-index, s3:PutObject on costs/* and dashboard/*, sns:Publish on finops-alerts, the own log group |
+
+SchedulerRole gains lambda:InvokeFunction on finops-reporter. scripts/iam_matrix.py gains the new allowed cases plus denied ones: GetObject on findings/ and remediation-audit/, ListBucket on findings/, any ec2 or rds write, invoking anything other than the reporter from SchedulerRole's new statement. The matrix re-runs under LAB after Step 4.3.
+
+### 14.4 Dashboard page (Step 4.4)
+
+Decision 2: the page lives in the repository's dashboard/ folder as index.html, app.js and a pinned copy of Chart.js 4 (chart.umd.min.js, MIT licence, version and checksum recorded in this section at Step 4.4). deploy.sh uploads these three files to dashboard/ in the reports bucket after the foundation deploy, only when CreateDashboard is true, with explicit content types. It never writes data.json and never deletes. R10 stays one command, and the page makes no request outside its own origin.
+
+The page fetches data.json with cache: "no-store" and draws the plan's five charts: spend trend, waste by category, cumulative savings, recovery rate and anomaly history. Above them it shows generated_at and the mode and profiles. A Content-Security-Policy meta tag limits scripts and data to 'self', which is why the page script is a separate app.js rather than inline. If data.json is missing (403 from CloudFront) the page says the reporter has not run yet.
+
+### 14.5 Recovery rate on the dashboard (decision 1)
+
+R13 puts the Phase 5 recovery rate on the dashboard and in the weekly summary: monthly cost of waste removed by completed actions ÷ monthly cost of the whole scenario estate before the framework ran. The state table cannot give the denominator, because healthy resources (S1n, S2n, the other root volumes) never get a record. So the estate is written down when it is created:
+
+- scenarios/estate.py (Step 4.5) reads the scenario stacks' resources in both regions after a deploy, prices each one from the static price table in finops-common (the same table the scanners and the remediator use, so both terms match, as the plan requires), and writes costs/estate/estate-<UTC time>.json: the session start time, every resource with its type, region, scenario ID and monthly cost, and the total. It runs with the operator's credentials, not the reporter's.
+- The reporter reads the newest file under costs/estate/ (keys sort by time). Recovery rate = the sum of est_monthly_saving_usd over REMEDIATED records whose remediated_at is at or after the estate's start time, ÷ the estate's monthly total, × 100. Beside it, as the plan asks, the rate of waste detected but not removed (alert-only, open and EXCLUDED findings of the same session, as a share of the same estate).
+- With no estate file the dashboard and email show the rate as "n/a (no scenario estate recorded)" rather than a number with a guessed denominator.
+
+The report states that a scenario estate built mostly from waste gives a far higher rate than a real account would.
+
+### 14.6 Scenarios and packaging (Steps 4.5 to 4.7)
+
+Fixed by the plan: scenarios/template.yaml with ScenarioSet (ALL in ap-southeast-1, S6_ONLY in us-east-1), finops-test=true on everything, CostCenter=finops-scenarios except on the S5 targets, standard CPU credits, root volumes declared in BlockDeviceMappings, PropagateTagsToVolumeOnCreation true, CopyTagsToSnapshot true on the database. teardown-scenarios.sh deletes both scenario stacks, then every snapshot tagged finops-test=true in both regions. Its detailed design (which scenarios are optional by parameter because of cost, such as S8d and S9, and how the database password is handled) is settled at Step 4.5.
+
+deploy.sh gains a region override and a test-deployment switch that applies the plan's us-east-1 settings: CreateAccountWide=false, CreateConfigRecorder=false, CreateDashboard=false, ProtectAuditRecords=false, EnableSlack=false in both stacks, Mode=DRY_RUN, ScanRegions=us-east-1. teardown-test-region.sh deletes the framework stack, then the foundation stack, then what Retain kept (both buckets with every object version, the state table, the signing-key secret with --force-delete-without-recovery), and refuses to run against ap-southeast-1. Step 4.7 runs sam delete on finops-framework and then ./deploy.sh in ap-southeast-1. Outstanding approvals, if any, return to DETECTED on the first scheduled run because finops-approvals is recreated empty.
+
+Phase 4 carries in: open issues 6, 11, 18 (digest wording, tidied in Step 4.3), 19, 20, 21 and 22, and D4's last item (closed by Section 14.3).
