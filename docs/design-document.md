@@ -762,6 +762,8 @@ Decision 5 (2026-11-30): Step 4.8 runs after the first Phase 5 scenario sessions
 | Exports | DashboardDistributionId (if CreateDash) and DashboardUrl, always exported: https://<domain>/ or the word none when CreateDash is false. An export cannot be empty, and an always-present export lets the reporter import it in every region |
 | Cost | CloudFront's always-free allowance (1 TB out, 10 million requests a month) covers the dashboard |
 
+Built and deployed 2026-11-30 (Step 4.2, foundation UPDATE_COMPLETE 09:17:27Z, change set exactly + DashboardDistribution, + DashboardOriginAccessControl, + ReportsBucketPolicy; framework unchanged). Distribution ECH3DY6NVVNP7, https://dt1x3vdyam2wu.cloudfront.net/, Deployed, PriceClass_200, OriginPath /dashboard, behaviour data.json. get-bucket-policy-status IsPublic false; 13 exports. Access test with a temporary dashboard/ping.txt: read through CloudFront; http gave 301; the root 403 (no index.html yet); /findings/ 403; the object's direct S3 URL 403. ping.txt deleted afterwards.
+
 ### 14.3 finops-reporter (framework, Step 4.3)
 
 | Item | Setting |

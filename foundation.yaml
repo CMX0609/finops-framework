@@ -7,6 +7,8 @@ Description: >-
   Phase 2: finops-resource-state table (Deviation D7, sort key waste_type).
   Phase 3: reports bucket (findings/, anomalies/) and finops-approvals topic;
   (Step 3.8, W11) finops/slack-webhook when EnableSlack=true.
+  Phase 4: CloudFront distribution finops-dashboard over dashboard/ in the
+  reports bucket when CreateDashboard=true (design document 14.2).
 
 Parameters:
   AlertEmail:
@@ -41,6 +43,11 @@ Parameters:
   CreateConfigRecorder:
     Type: String
     Description: true creates the default AWS Config recorder, delivery channel and the three managed rules in this region.
+    AllowedValues: ["true", "false"]
+    Default: "true"
+  CreateDashboard:
+    Type: String
+    Description: true creates the CloudFront distribution finops-dashboard, reading only dashboard/ in the reports bucket. false for the us-east-1 test deployment.
     AllowedValues: ["true", "false"]
     Default: "true"
   EnableSlack:
@@ -80,6 +87,7 @@ Conditions:
   ProtectAudit: !Equals [!Ref ProtectAuditRecords, "true"]
   CreateConfig: !Equals [!Ref CreateConfigRecorder, "true"]
   SlackEnabled: !Equals [!Ref EnableSlack, "true"]
+  CreateDash: !Equals [!Ref CreateDashboard, "true"]
 
 Resources:
   # ---------- Alerts topic (every mode sends finding alerts) ----------
@@ -342,6 +350,76 @@ Resources:
             NoncurrentVersionExpiration:
               NoncurrentDays: 30
 
+  # ---------- Dashboard (Phase 4, design document 14.2) ----------
+  # CloudFront reads the private reports bucket through Origin Access Control.
+  # OriginPath /dashboard: viewers can only address objects under dashboard/,
+  # and the bucket policy grants CloudFront dashboard/* only, so findings/,
+  # anomalies/ and costs/ stay unreadable even through the distribution.
+  DashboardOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: CreateDash
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "finops-dashboard-${AWS::Region}"   # unique per account
+        Description: finops-dashboard reads dashboard/ in the reports bucket with signed requests
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  DashboardDistribution:
+    Type: AWS::CloudFront::Distribution
+    Condition: CreateDash
+    Properties:
+      DistributionConfig:
+        Comment: finops-dashboard
+        Enabled: true
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_200          # includes Asian edge locations
+        Origins:
+          - Id: reports-dashboard
+            DomainName: !GetAtt ReportsBucket.RegionalDomainName
+            OriginPath: /dashboard
+            OriginAccessControlId: !GetAtt DashboardOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""      # empty: OAC is used, not the legacy OAI
+        DefaultCacheBehavior:
+          TargetOriginId: reports-dashboard
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6   # Managed-CachingOptimized
+        CacheBehaviors:
+          - PathPattern: data.json          # the object dashboard/data.json
+            TargetOriginId: reports-dashboard
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad   # Managed-CachingDisabled
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+
+  ReportsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: CreateDash
+    Properties:
+      Bucket: !Ref ReportsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowDashboardDistributionReadDashboardOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${ReportsBucket.Arn}/dashboard/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DashboardDistribution}"
+
   # ---------- CloudTrail (the only trail, so management events stay free) ----------
   Trail:
     Type: AWS::CloudTrail::Trail
@@ -549,3 +627,14 @@ Outputs:
     Value: !Ref SlackWebhookSecret
     Export:
       Name: !Sub "${AWS::StackName}-SlackWebhookSecretArn"
+  DashboardDistributionId:
+    Condition: CreateDash
+    Description: ID of the finops-dashboard CloudFront distribution
+    Value: !Ref DashboardDistribution
+    Export:
+      Name: !Sub "${AWS::StackName}-DashboardDistributionId"
+  DashboardUrl:
+    Description: Dashboard HTTPS URL, or none when CreateDashboard=false (always exported, so the reporter can import it in every region)
+    Value: !If [CreateDash, !Sub "https://${DashboardDistribution.DomainName}/", "none"]
+    Export:
+      Name: !Sub "${AWS::StackName}-DashboardUrl"
