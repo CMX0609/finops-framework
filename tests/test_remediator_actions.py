@@ -539,6 +539,31 @@ def test_action_error_marks_failed_alerts_and_allows_one_retry(infra, live, monk
     assert "reset by hand" in mail["Message"]
 
 
+def test_long_rds_name_subjects_are_cut_to_99_bytes(infra, live, monkeypatch):
+    """Open issue 23: a 63-character RDS identifier (the RDS maximum) makes the
+    approval and failure subjects longer than SNS allows. Both are cut to 99
+    UTF-8 bytes and end with "…"; the full name stays in the message body."""
+    name, arn = database(infra, name="finops-" + "a" * 56)
+    assert len(name) == 63
+    put(infra, arn, c.WASTE_RDS_IDLE, c.RESOURCE_RDS_INSTANCE, stop_cycles=1, instance_class="db.t4g.micro",
+        engine="postgres", storage_type="gp2", allocated_storage_gib=20, est_daily_cost_usd=0.6)
+    live.result = idle("0 connections, average CPU 1.00% over 1 h", status="available")
+    s = settings("ACTIVE", RDS_ESCALATE_AFTER_STOPS="1")
+    scheduled(infra, s=s)
+    [mail] = emails(infra, "finops-approvals")
+    assert mail["Subject"] == "[finops] Approval needed: snapshot-and-delete finops-" + "a" * 43 + "…"
+    assert len(mail["Subject"].encode("utf-8")) == 99
+    assert name in mail["Message"]
+
+    _deny(monkeypatch, "delete_db_instance")
+    approve(infra, arn, c.WASTE_RDS_IDLE, s=s)
+    assert rec(infra, arn, c.WASTE_RDS_IDLE)["status"] == c.FAILED
+    [mail] = emails(infra, "finops-alerts")
+    assert mail["Subject"] == "[finops] Action failed: snapshot-and-delete finops-" + "a" * 45 + "…"
+    assert len(mail["Subject"].encode("utf-8")) == 99
+    assert name in mail["Message"]
+
+
 def test_failed_alert_publish_fails_the_run(infra, live, monkeypatch):
     iid, arn = instance(infra)
     put(infra, arn, c.WASTE_EC2_IDLE, c.RESOURCE_EC2_INSTANCE, storage_class=c.STORAGE_EBS)

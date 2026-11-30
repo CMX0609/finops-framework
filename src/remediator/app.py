@@ -50,6 +50,7 @@ from finops_common.log import get_logger
 from finops_common.plans import is_due, needs_alert, plan_action
 from finops_common.settings import load_settings
 from finops_common.state import REMEDIATOR, StateStore, iso, utc_now
+from finops_common.text import sns_subject
 
 try:                                    # package import in the unit tests
     from . import actions
@@ -60,7 +61,6 @@ except ImportError:                     # flat module in the Lambda package
 
 COMPONENT = "remediator"
 ACTOR = "finops-remediator"
-SUBJECT_MAX = 100          # SNS email subject limit
 DECISIONS = ("approve", "reject")
 MAX_FAILURES = 2           # state.MAX_FAILURES: at this failure_count the record is held
 
@@ -267,7 +267,7 @@ class Run:
         ]
         try:
             self.sns.publish(TopicArn=self.env.alerts_topic_arn,
-                             Subject=f"[finops] Action failed: {action} {rid}"[:SUBJECT_MAX],
+                             Subject=sns_subject(f"[finops] Action failed: {action} {rid}"),
                              Message="\n".join(lines))
             self.log.info("failure_alert_sent", resource_arn=item["resource_arn"], failures=failures)
         except Exception:  # noqa: BLE001 - the record is FAILED anyway; make the run fail so the alarm fires
@@ -329,7 +329,7 @@ class Run:
             "",
             f"ARN: {item['resource_arn']}",
         ]
-        self.sns.publish(TopicArn=self.env.approvals_topic_arn, Subject=subject[:SUBJECT_MAX],
+        self.sns.publish(TopicArn=self.env.approvals_topic_arn, Subject=sns_subject(subject),
                          Message="\n".join(lines))
         self.log.info("approval_request_sent", resource_arn=item["resource_arn"],
                       waste_type=item["waste_type"], action=plan.action)
@@ -483,7 +483,7 @@ class ScheduledRun(Run):
                 lines.append(f"   Warning: {plan.warning}")
             lines += [f"   ARN: {item['resource_arn']}", ""]
         lines.append(f"Total est. monthly cost of these findings: USD {total:.2f}")
-        self.sns.publish(TopicArn=self.env.alerts_topic_arn, Subject=subject[:SUBJECT_MAX],
+        self.sns.publish(TopicArn=self.env.alerts_topic_arn, Subject=sns_subject(subject),
                          Message="\n".join(lines))
         self.log.info("digest_sent", findings=len(won), est_monthly_cost_usd=round(total, 4))
 

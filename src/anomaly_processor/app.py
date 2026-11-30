@@ -39,15 +39,11 @@ import boto3
 
 from finops_common.log import get_logger
 from finops_common.state import iso, utc_now
+from finops_common.text import SUBJECT_MAX_BYTES, shorten, utf8_len
 
 COMPONENT = "anomaly-processor"
 SCHEMA_VERSION = 1
-# SNS Publish: "Subjects must be UTF-8 text with no line breaks or control
-# characters, and less than 100 characters long." AWS doesn't say whether that
-# counts characters or bytes, so subjects are kept to 99 UTF-8 bytes, which
-# satisfies both readings even with the 3-byte ellipsis.
-SUBJECT_MAX_BYTES = 99
-ELLIPSIS = "…"        # the single character "…"
+# Subjects are kept to SUBJECT_MAX_BYTES (99 UTF-8 bytes): see finops_common.text.
 REGION_MAX_BYTES = 30      # a longer region text is shortened too, so the service keeps some room
 RAW_PREVIEW = 1000         # characters of an unreadable message quoted in its email
 KEY_PART_MAX = 128         # longest anomalyId / MessageId used in an S3 key
@@ -232,23 +228,6 @@ def normalise(message):
 
 # ------------------------------------------------------------------ email ----
 
-def _bytes(text):
-    return len(text.encode("utf-8"))
-
-
-def shorten(text, max_bytes):
-    """text unchanged if it fits in max_bytes (UTF-8), else cut and ended with '…'."""
-    if _bytes(text) <= max_bytes:
-        return text
-    room = max_bytes - _bytes(ELLIPSIS)
-    if room < 0:                             # not even "…" fits
-        return ""
-    cut = text
-    while cut and _bytes(cut) > room:
-        cut = cut[:-1]
-    return cut.rstrip(" -,") + ELLIPSIS      # no dangling space or separator before "…"
-
-
 def anomaly_subject(rec):
     """'[finops] Cost anomaly: USD x above expected - <service> (<region>)', at most
     SUBJECT_MAX_BYTES. The service name is shortened with '…' so the subject
@@ -262,7 +241,7 @@ def anomaly_subject(rec):
         amount = f"{money(impact)} above expected"
     head = f"[finops] Cost anomaly: {amount} - "
     tail = f" ({shorten(rec['region'], REGION_MAX_BYTES)})"
-    service = shorten(rec["service"], SUBJECT_MAX_BYTES - _bytes(head) - _bytes(tail))
+    service = shorten(rec["service"], SUBJECT_MAX_BYTES - utf8_len(head) - utf8_len(tail))
     return head + service + tail
 
 

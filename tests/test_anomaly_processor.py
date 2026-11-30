@@ -283,16 +283,7 @@ def test_subject_always_fits_and_ends_with_the_region(service, region, impact):
     assert subject.startswith("[finops] Cost anomaly: ")
 
 
-@pytest.mark.parametrize("text, max_bytes, expected", [
-    ("Amazon EC2", 20, "Amazon EC2"),                 # fits: unchanged
-    ("Amazon EC2", 10, "Amazon EC2"),                 # exactly fits
-    ("Amazon EC2", 9, "Amazon…"),               # cut; trailing space dropped before "…"
-    ("Amazon Elastic Compute Cloud - Compute", 33, "Amazon Elastic Compute Cloud…"),  # no dangling " -"
-    ("Amazon EC2", 3, "…"),
-    ("Amazon EC2", 2, ""),                            # no room even for "…"
-])
-def test_shorten(text, max_bytes, expected):
-    assert app.shorten(text, max_bytes) == expected
+# shorten() itself is tested in tests/test_common_text.py (moved to finops-common 1.4.0).
 
 
 def test_raw_message_is_stored_exactly(infra, log):

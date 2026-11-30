@@ -15,6 +15,7 @@ Modules:
     plans      mode table (design document Section 8): planned action and gate
     tokens     approval tokens: random ID + HMAC-SHA256 signature, signing-key cache
     approvals  finops-approvals: create, get, exists, one-time consume
+    text       SNS subject limit (99 UTF-8 bytes) and shorten() with "…" (1.4.0)
 """
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
