@@ -32,6 +32,12 @@ def tags(res):
 
 # ---------------------------------------------------------- template ----
 
+def test_estate_script_never_writes_bytecode_into_the_layer():
+    # open issue 27: a __pycache__ in layers/common becomes a new layer version
+    src = (REPO / "scenarios" / "estate.py").read_text(encoding="utf-8")
+    assert src.index("sys.dont_write_bytecode = True") < src.index("from finops_common import")
+
+
 def test_parameters_and_switches_default_off(tpl):
     p = tpl["Parameters"]
     assert p["ScenarioSet"]["AllowedValues"] == ["ALL", "S6_ONLY"] and p["ScenarioSet"]["Default"] == "ALL"

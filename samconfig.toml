@@ -46,3 +46,41 @@ fail_on_empty_changeset = false
 # foundation deployed with EnableSlack=true first (deploy.sh does that order).
 parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"true\" Profile=\"TEST\" ScanRegions=\"ALL\" Mode=\"ACTIVE\" RdsEscalateAfterStops=\"1\""
 tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""
+
+# ---------------------------------------------------------------
+# us-east-1 clean-deploy test (Phase 4, Step 4.6; design document 14.6).
+# ./deploy.sh --test-region uses these two sections; plain ./deploy.sh never
+# does. Settings from the plan: no account-wide items (one trail, budget,
+# anomaly subscription and dashboard per account, all in the home region), no
+# Config recorder, audit records deletable so teardown-test-region.sh can
+# empty the bucket, no Slack, DRY_RUN, and only us-east-1 scanned. Removed with
+# ./teardown-test-region.sh us-east-1.
+# No SAM-managed bucket in us-east-1: the foundation uploads nothing and is
+# under 51,200 bytes, so it needs no bucket; the framework's code goes to the
+# test region's own reports bucket under sam-artifacts/, which teardown empties.
+# ---------------------------------------------------------------
+[test-foundation.deploy.parameters]
+stack_name = "finops-foundation"
+template_file = "foundation.yaml"
+region = "us-east-1"
+resolve_s3 = false
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+fail_on_empty_changeset = false
+parameter_overrides = "AlertEmail=\"chaimx94666@gmail.com\" ApproverEmail=\"diona4800@gmail.com\" CreateAccountWide=\"false\" CreateAnomalyMonitor=\"false\" CreateConfigRecorder=\"false\" CreateDashboard=\"false\" ProtectAuditRecords=\"false\" EnableSlack=\"false\""
+tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""
+
+[test-framework.deploy.parameters]
+stack_name = "finops-framework"
+template_file = "template.yaml"
+region = "us-east-1"
+resolve_s3 = false
+s3_bucket = "finops-reports-048792022733-us-east-1"
+s3_prefix = "sam-artifacts"
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+fail_on_empty_changeset = false
+# Profile=TEST so a manual scan and remediator run produce a digest within the
+# session (the plan fixes only Mode and ScanRegions for this test).
+parameter_overrides = "FoundationStackName=\"finops-foundation\" Mode=\"DRY_RUN\" Profile=\"TEST\" SafetyProfile=\"LAB\" ScanRegions=\"us-east-1\" EnableSlack=\"false\""
+tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""

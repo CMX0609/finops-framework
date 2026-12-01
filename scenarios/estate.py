@@ -30,6 +30,10 @@ from pathlib import Path
 import boto3
 from botocore.exceptions import ClientError
 
+# Importing finops_common straight from layers/common must not leave a
+# __pycache__ there: sam deploy zips that folder as is, so the cache would
+# publish a new layer version with no source change (open issue 27).
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "layers" / "common" / "python"))
 from finops_common import prices  # noqa: E402
 

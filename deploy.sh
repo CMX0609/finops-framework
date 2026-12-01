@@ -10,6 +10,7 @@
 # Usage (Git Bash, repository root, after `aws sso login`):
 #   ./deploy.sh                      deploy both stacks, no prompts
 #   DEPLOY_CONFIRM=true ./deploy.sh  show each changeset and ask y/N first
+#   ./deploy.sh --test-region        the us-east-1 clean-deploy test (below)
 #
 # Slack webhook (W11, design document 13.12). The URL is a credential and
 # reaches this script only through SLACK_WEBHOOK_URL. To set or change it:
@@ -33,9 +34,13 @@
 # both stacks deploy. Only those three keys are written; data.json belongs to
 # finops-reporter and is never touched, and nothing is deleted.
 #
-# Phase notes:
-#   Phase 4: region and test-deployment overrides for the us-east-1
-#   clean-deploy test are added when that test is built (Step 4.6).
+# us-east-1 clean-deploy test (Phase 4, Step 4.6, design document 14.6):
+# --test-region deploys with samconfig.toml's [test-foundation] and
+# [test-framework] sections instead of [foundation] and [framework]: region
+# us-east-1, no account-wide items, no Config recorder, no dashboard, audit
+# records deletable, no Slack, DRY_RUN, ScanRegions=us-east-1. The home
+# sections are never read in this mode. SLACK_WEBHOOK_URL is refused.
+# Removed with ./teardown-test-region.sh us-east-1.
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
@@ -45,9 +50,24 @@ REGION="ap-southeast-1"
 FOUNDATION_STACK="finops-foundation"
 FRAMEWORK_STACK="finops-framework"
 CONFIRM="${DEPLOY_CONFIRM:-false}"
+CONFIG_PREFIX=""          # samconfig.toml sections: foundation / framework
+TEST_REGION=false
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
+
+for arg in "$@"; do
+  case "$arg" in
+    --test-region) TEST_REGION=true ;;
+    *) die "Unknown option: $arg (the only option is --test-region)" ;;
+  esac
+done
+if [[ "$TEST_REGION" == true ]]; then
+  REGION="us-east-1"
+  CONFIG_PREFIX="test-"   # samconfig.toml sections: test-foundation / test-framework
+  [[ -z "${SLACK_WEBHOOK_URL:-}" ]] || die "SLACK_WEBHOOK_URL is set: the test deployment has no Slack. Unset it first."
+  printf '\n==> TEST DEPLOYMENT in %s (samconfig.toml [test-foundation] and [test-framework])\n' "$REGION"
+fi
 # aws.exe on Windows can end lines with CR; strip it before comparing values.
 awsq() { aws "$@" --region "$REGION" --output text | tr -d '\r'; }
 
@@ -67,6 +87,13 @@ for f in samconfig.toml foundation.yaml template.yaml dashboard/index.html dashb
   [[ -f "$f" ]] || die "$f not found. Run from the repository root."
 done
 
+# sam deploy zips layers/common as it is, so compiled Python left there by a
+# local run would publish a new layer version with no source change (open
+# issue 27). Checked, never deleted: this script deletes nothing.
+if [[ -n "$(find layers/common \( -name '__pycache__' -o -name '*.pyc' \) -print -quit)" ]]; then
+  die "Compiled Python found under layers/common. Remove it first: rm -r layers/common/python/finops_common/__pycache__"
+fi
+
 log "Checking AWS session (profile: ${AWS_PROFILE:-default})"
 CALLER="$(awsq sts get-caller-identity --query Arn)" \
   || die "No valid AWS session. Run: aws sso login"
@@ -82,7 +109,9 @@ echo "No secret values found."
 
 # ---------- Slack webhook (W11) ----------
 FOUNDATION_ARGS=()
-if [[ -n "${SLACK_WEBHOOK_URL:-}" ]]; then
+if [[ "$TEST_REGION" == true ]]; then
+  log "Test deployment: no Slack webhook (EnableSlack=false)"
+elif [[ -n "${SLACK_WEBHOOK_URL:-}" ]]; then
   log "SLACK_WEBHOOK_URL is set (value not shown)"
   [[ "$SLACK_WEBHOOK_URL" =~ ^https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+$ ]] \
     || die "SLACK_WEBHOOK_URL is not a Slack incoming-webhook URL (https://hooks.slack.com/services/...). Value not shown."
@@ -138,10 +167,10 @@ fi
 log "Deploying $FOUNDATION_STACK"
 # No MSYS2_ARG_CONV_EXCL / MSYS_NO_PATHCONV: not needed, because Git Bash passes
 # the ARN and URL values to SAM unchanged (Step 3.8b, checked with --debug).
-"$SAM" deploy --config-env foundation "${DEPLOY_FLAGS[@]}" "${FOUNDATION_ARGS[@]}"
+"$SAM" deploy --config-env "${CONFIG_PREFIX}foundation" "${DEPLOY_FLAGS[@]}" "${FOUNDATION_ARGS[@]}"
 
 log "Deploying $FRAMEWORK_STACK"
-"$SAM" deploy --config-env framework "${DEPLOY_FLAGS[@]}"
+"$SAM" deploy --config-env "${CONFIG_PREFIX}framework" "${DEPLOY_FLAGS[@]}"
 
 # ---------- Dashboard page (Step 4.4) ----------
 DIST_ID="$(awsq cloudformation describe-stacks --stack-name "$FOUNDATION_STACK" \
@@ -194,5 +223,9 @@ for OUT in AlertsTopicArn ApprovalsTopicArn; do
     echo "All $TOPIC_NAME subscriptions confirmed."
   fi
 done
+
+if [[ "$TEST_REGION" == true ]]; then
+  log "Test deployment in $REGION. Remove it with: ./teardown-test-region.sh $REGION"
+fi
 
 log "Done."
