@@ -84,5 +84,10 @@ def test_teardown_test_region_refuses_the_home_region_and_account_wide_foundatio
     for name in ("finops-audit-$ACCOUNT-$REGION", "finops-reports-$ACCOUNT-$REGION",
                  "finops-resource-state", "finops/approval-signing-key", "finops/slack-webhook"):
         assert name in script
+    # Git Bash must not turn /aws/lambda/finops- into a Windows path (Step 4.6b sweep showed "?")
+    assert "export MSYS_NO_PATHCONV=1" in script and script.index("MSYS_NO_PATHCONV") < script.index("--log-group-name-prefix")
+    # Windows AWS CLI can't open Git Bash's /tmp inside file:// (Step 4.6b): relative batch file only
+    assert "$(mktemp)" not in script and 'BATCH="teardown-delete-batch.json"' in script
+    assert '--delete "file://$batch"' in script
     # framework before foundation: the framework imports the foundation's exports
     assert script.index('for stack in "$FRAMEWORK_STACK" "$FOUNDATION_STACK"') > 0

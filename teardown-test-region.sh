@@ -23,6 +23,12 @@
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
+# Git Bash rewrites any argument starting with / into a Windows path before
+# running a native program, so the sweep's /aws/lambda/finops- prefix reached
+# the AWS CLI as C:/Program Files/Git/aws/... (Step 4.6b). Nothing here is a
+# local file path that needs converting; elsewhere this variable is ignored.
+export MSYS_NO_PATHCONV=1
+
 cd "$(dirname "$0")"
 
 HOME_REGION="ap-southeast-1"
@@ -87,14 +93,20 @@ for stack in "$FRAMEWORK_STACK" "$FOUNDATION_STACK"; do
 done
 
 # ---------- 2. What Retain kept ----------
+# Each batch goes through a file in the repository folder, passed with a
+# relative file:// path as deploy.sh does for its templates: the AWS CLI on
+# Windows is a native program and cannot open Git Bash's /tmp (a mktemp
+# path inside file:// is not converted). /*.json is in .gitignore.
+BATCH="teardown-delete-batch.json"
+trap 'rm -f "$BATCH"' EXIT
+
 empty_and_delete_bucket() {
-  local bucket="$1" batch count
+  local bucket="$1" batch="$BATCH" count
   if ! aws s3api head-bucket --bucket "$bucket" --region "$REGION" >/dev/null 2>&1; then
     echo "$bucket: not present"
     return
   fi
   log "Emptying $bucket (every version and delete marker)"
-  batch="$(mktemp)"
   while true; do
     aws s3api list-object-versions --bucket "$bucket" --region "$REGION" --max-items 1000 \
       --query '{Objects: [Versions, DeleteMarkers][][].{Key: Key, VersionId: VersionId}, Quiet: `true`}' \
@@ -104,7 +116,6 @@ empty_and_delete_bucket() {
     aws s3api delete-objects --bucket "$bucket" --region "$REGION" --delete "file://$batch" >/dev/null
     echo "  deleted $count object version(s)"
   done
-  rm -f "$batch"
   aws s3api delete-bucket --bucket "$bucket" --region "$REGION"
   echo "$bucket: deleted"
 }
