@@ -1,0 +1,458 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  finops-framework scenario estate (Plan 6.0_Final Phase 4 table and Phase 5
+  scenario list; design document 14.6). Every resource is tagged
+  finops-test=true and Project=finops-scenarios, so the framework may act on it
+  under SafetyProfile=LAB and its cost stays out of Project=finops-framework.
+  ScenarioSet=ALL in ap-southeast-1, ScenarioSet=S6_ONLY in us-east-1 (a stack
+  only creates resources in its own region). Costly or time-limited scenarios
+  are behind Include* switches, all off by default. Deployed with
+  scenarios/deploy-scenarios.sh, removed with teardown-scenarios.sh.
+
+# SubnetId and VpcId default to "" because the S6_ONLY stack has no use for
+# them; the AllNeedsNetwork rule rejects an empty value for ScenarioSet=ALL.
+# cfn-lint's W1030 checks that empty default against the ID pattern, the same
+# false positive as open issue 6, so it is switched off for this template only.
+Metadata:
+  cfn-lint:
+    config:
+      ignore_checks: [W1030]
+
+Parameters:
+  ScenarioSet:
+    Type: String
+    AllowedValues: [ALL, S6_ONLY]
+    Default: ALL
+    Description: ALL in ap-southeast-1 (every scenario except S6), S6_ONLY in us-east-1 (the S6 volume only)
+  SubnetId:
+    Type: String
+    Default: ""
+    Description: A default subnet of the default VPC (ScenarioSet=ALL only). deploy-scenarios.sh fills it
+  VpcId:
+    Type: String
+    Default: ""
+    Description: The default VPC, for the scenario security group and the S3n private hosted zone (ScenarioSet=ALL only)
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: Amazon Linux 2023, x86_64, from the AWS public SSM parameter
+  IncludeRds:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: S4 (db.t4g.micro postgres, about USD 0.03 an hour), used by S4e and S5
+  IncludeDnsZone:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: S3n (Elastic IP, private hosted zone and A record). A hosted zone is free only if deleted within 12 hours
+  IncludeNvme:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: S8d (c5d.large with local NVMe, about USD 0.11 an hour). Plan - under 1 hour, then switched off by a stack update
+  IncludeLoad:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: S9 (m5.large under steady load, about USD 2.90 a day) for the anomaly test, in its own session
+
+Rules:
+  AllNeedsNetwork:
+    RuleCondition: !Equals [!Ref ScenarioSet, ALL]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref SubnetId, ""]]
+        AssertDescription: ScenarioSet=ALL needs SubnetId (a default subnet)
+      - Assert: !Not [!Equals [!Ref VpcId, ""]]
+        AssertDescription: ScenarioSet=ALL needs VpcId (the default VPC)
+
+Conditions:
+  IsAll: !Equals [!Ref ScenarioSet, ALL]
+  IsS6Only: !Equals [!Ref ScenarioSet, S6_ONLY]
+  WithRds: !And [!Condition IsAll, !Equals [!Ref IncludeRds, "true"]]
+  WithDnsZone: !And [!Condition IsAll, !Equals [!Ref IncludeDnsZone, "true"]]
+  WithNvme: !And [!Condition IsAll, !Equals [!Ref IncludeNvme, "true"]]
+  WithLoad: !And [!Condition IsAll, !Equals [!Ref IncludeLoad, "true"]]
+
+Resources:
+  # No inbound rules: nothing connects to the scenario instances or database.
+  ScenarioSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: IsAll
+    Properties:
+      GroupDescription: finops-framework scenario resources (no inbound rules)
+      VpcId: !Ref VpcId
+      Tags:
+        - {Key: Name, Value: finops-scenario-shared}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: shared}
+        - {Key: Project, Value: finops-scenarios}
+        - {Key: CostCenter, Value: finops-scenarios}
+
+  # ---------- Core set (always with ScenarioSet=ALL) ----------
+  # S1: idle t3.micro, no CostCenter (S5 target); its root volume is S1r.
+  S1Instance:
+    Type: AWS::EC2::Instance
+    Condition: IsAll
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: t3.micro
+      CreditSpecification:
+        CPUCredits: standard              # plan: standard CPU credits on every instance
+      InstanceInitiatedShutdownBehavior: stop
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          SubnetId: !Ref SubnetId
+          GroupSet: [!GetAtt ScenarioSecurityGroup.GroupId]
+          AssociatePublicIpAddress: false # default subnets would add a billed public IPv4
+          DeleteOnTermination: true
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda           # Amazon Linux 2023 root device
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 8
+            DeleteOnTermination: true
+      PropagateTagsToVolumeOnCreation: true   # root volume gets the instance's tags
+      MetadataOptions:
+        HttpTokens: required
+      Tags:
+        - {Key: Name, Value: finops-scenario-S1}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S1}
+        - {Key: Project, Value: finops-scenarios}
+
+  # S1n: busy negative control (about 9% CPU from scenarios/busy-load.sh), S2n attached.
+  S1nInstance:
+    Type: AWS::EC2::Instance
+    Condition: IsAll
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: t3.micro
+      CreditSpecification:
+        CPUCredits: standard              # plan: standard CPU credits on every instance
+      InstanceInitiatedShutdownBehavior: stop
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          SubnetId: !Ref SubnetId
+          GroupSet: [!GetAtt ScenarioSecurityGroup.GroupId]
+          AssociatePublicIpAddress: false # default subnets would add a billed public IPv4
+          DeleteOnTermination: true
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda           # Amazon Linux 2023 root device
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 8
+            DeleteOnTermination: true
+      PropagateTagsToVolumeOnCreation: true   # root volume gets the instance's tags
+      MetadataOptions:
+        HttpTokens: required
+      UserData: !Base64 |
+          #!/bin/bash
+          # EC2 user data for the "busy" test instance (M2 negative case, later S1n).
+          # Keeps CPUUtilization at roughly 9% on a 2-vCPU t3.micro: one process spins
+          # for 0.18 s of every second (18% of one vCPU = 9% of the instance), which is
+          # above the 5% CpuThreshold and below the t3.micro baseline of 10% per vCPU,
+          # so standard CPU credits are not drained. Needs no network or packages
+          # (the instance has no public IP).
+          cat > /usr/local/bin/finops-load.sh <<'EOS'
+          #!/bin/bash
+          while true; do
+            timeout 0.18 sh -c 'while :; do :; done'
+            sleep 0.82
+          done
+          EOS
+          chmod +x /usr/local/bin/finops-load.sh
+          systemd-run --unit=finops-load --description="finops-framework test CPU load" /usr/local/bin/finops-load.sh
+      Tags:
+        - {Key: Name, Value: finops-scenario-S1n}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S1n}
+        - {Key: Project, Value: finops-scenarios}
+        - {Key: CostCenter, Value: finops-scenarios}
+
+  S2nVolume:
+    Type: AWS::EC2::Volume
+    Condition: IsAll
+    Properties:
+      AvailabilityZone: !GetAtt S1nInstance.AvailabilityZone
+      Size: 1
+      VolumeType: gp3
+      Tags:
+        - {Key: Name, Value: finops-scenario-S2n}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S2n}
+        - {Key: Project, Value: finops-scenarios}
+        - {Key: CostCenter, Value: finops-scenarios}
+
+  S2nAttachment:
+    Type: AWS::EC2::VolumeAttachment
+    Condition: IsAll
+    Properties:
+      InstanceId: !Ref S1nInstance
+      VolumeId: !Ref S2nVolume
+      Device: /dev/sdf
+
+  # S2: loose 1 GiB gp3 volume.
+  S2Volume:
+    Type: AWS::EC2::Volume
+    Condition: IsAll
+    Properties:
+      AvailabilityZone: !GetAtt S1Instance.AvailabilityZone
+      Size: 1
+      VolumeType: gp3
+      Tags:
+        - {Key: Name, Value: finops-scenario-S2}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S2}
+        - {Key: Project, Value: finops-scenarios}
+        - {Key: CostCenter, Value: finops-scenarios}
+
+  # S3: unassociated Elastic IP.
+  S3Eip:
+    Type: AWS::EC2::EIP
+    Condition: IsAll
+    Properties:
+      Domain: vpc
+      Tags:
+        - {Key: Name, Value: finops-scenario-S3}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S3}
+        - {Key: Project, Value: finops-scenarios}
+        - {Key: CostCenter, Value: finops-scenarios}
+
+  # S7: idle t3.micro excluded from the framework.
+  S7Instance:
+    Type: AWS::EC2::Instance
+    Condition: IsAll
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: t3.micro
+      CreditSpecification:
+        CPUCredits: standard              # plan: standard CPU credits on every instance
+      InstanceInitiatedShutdownBehavior: stop
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          SubnetId: !Ref SubnetId
+          GroupSet: [!GetAtt ScenarioSecurityGroup.GroupId]
+          AssociatePublicIpAddress: false # default subnets would add a billed public IPv4
+          DeleteOnTermination: true
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda           # Amazon Linux 2023 root device
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 8
+            DeleteOnTermination: true
+      PropagateTagsToVolumeOnCreation: true   # root volume gets the instance's tags
+      MetadataOptions:
+        HttpTokens: required
+      Tags:
+        - {Key: Name, Value: finops-scenario-S7}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S7}
+        - {Key: Project, Value: finops-scenarios}
+        - {Key: CostCenter, Value: finops-scenarios}
+        - {Key: finops-exclude, Value: "true"}
+
+  # ---------- S3n (IncludeDnsZone) ----------
+  S3nEip:
+    Type: AWS::EC2::EIP
+    Condition: WithDnsZone
+    Properties:
+      Domain: vpc
+      Tags:
+        - {Key: Name, Value: finops-scenario-S3n}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S3n}
+        - {Key: Project, Value: finops-scenarios}
+        - {Key: CostCenter, Value: finops-scenarios}
+
+  S3nHostedZone:
+    Type: AWS::Route53::HostedZone
+    Condition: WithDnsZone
+    Properties:
+      Name: finops-scenarios.internal
+      HostedZoneConfig:
+        Comment: finops-framework S3n private zone (delete within 12 hours to stay free)
+      VPCs:
+        - VPCId: !Ref VpcId
+          VPCRegion: !Ref AWS::Region
+      HostedZoneTags:
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S3n}
+        - {Key: Project, Value: finops-scenarios}
+        - {Key: CostCenter, Value: finops-scenarios}
+
+  S3nRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: WithDnsZone
+    Properties:
+      HostedZoneId: !Ref S3nHostedZone
+      Name: s3n.finops-scenarios.internal
+      Type: A
+      TTL: "60"
+      ResourceRecords: [!Ref S3nEip]    # Ref of an EIP is its public address
+
+  # ---------- S4 (IncludeRds) ----------
+  # No CostCenter (S5 target). No DBInstanceIdentifier: CloudFormation names it,
+  # so every session gets a new ARN and never inherits an earlier session's
+  # state record. The password lives in an RDS-managed secret that is deleted
+  # with the instance. DeletionPolicy Delete: CloudFormation's default for RDS
+  # is Snapshot, which would leave a snapshot at every teardown.
+  S4Database:
+    Type: AWS::RDS::DBInstance
+    Condition: WithRds
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      Engine: postgres
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      StorageType: gp3
+      MasterUsername: finops
+      ManageMasterUserPassword: true
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 0
+      DeletionProtection: false
+      CopyTagsToSnapshot: true            # the S4e final snapshot carries finops-test=true
+      VPCSecurityGroups: [!GetAtt ScenarioSecurityGroup.GroupId]
+      Tags:
+        - {Key: Name, Value: finops-scenario-S4}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S4}
+        - {Key: Project, Value: finops-scenarios}
+
+  # ---------- S8d (IncludeNvme): local NVMe, stop only through approval ----------
+  S8dInstance:
+    Type: AWS::EC2::Instance
+    Condition: WithNvme
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: c5d.large
+      InstanceInitiatedShutdownBehavior: stop
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          SubnetId: !Ref SubnetId
+          GroupSet: [!GetAtt ScenarioSecurityGroup.GroupId]
+          AssociatePublicIpAddress: false # default subnets would add a billed public IPv4
+          DeleteOnTermination: true
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda           # Amazon Linux 2023 root device
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 8
+            DeleteOnTermination: true
+      PropagateTagsToVolumeOnCreation: true   # root volume gets the instance's tags
+      MetadataOptions:
+        HttpTokens: required
+      Tags:
+        - {Key: Name, Value: finops-scenario-S8d}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S8d}
+        - {Key: Project, Value: finops-scenarios}
+        - {Key: CostCenter, Value: finops-scenarios}
+
+  # ---------- S9 (IncludeLoad): steady load for the anomaly test ----------
+  S9Instance:
+    Type: AWS::EC2::Instance
+    Condition: WithLoad
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: m5.large
+      InstanceInitiatedShutdownBehavior: stop
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          SubnetId: !Ref SubnetId
+          GroupSet: [!GetAtt ScenarioSecurityGroup.GroupId]
+          AssociatePublicIpAddress: false # default subnets would add a billed public IPv4
+          DeleteOnTermination: true
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda           # Amazon Linux 2023 root device
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 8
+            DeleteOnTermination: true
+      PropagateTagsToVolumeOnCreation: true   # root volume gets the instance's tags
+      MetadataOptions:
+        HttpTokens: required
+      UserData: !Base64 |
+          #!/bin/bash
+          # EC2 user data for the "busy" test instance (M2 negative case, later S1n).
+          # Keeps CPUUtilization at roughly 9% on a 2-vCPU t3.micro: one process spins
+          # for 0.18 s of every second (18% of one vCPU = 9% of the instance), which is
+          # above the 5% CpuThreshold and below the t3.micro baseline of 10% per vCPU,
+          # so standard CPU credits are not drained. Needs no network or packages
+          # (the instance has no public IP).
+          cat > /usr/local/bin/finops-load.sh <<'EOS'
+          #!/bin/bash
+          while true; do
+            timeout 0.18 sh -c 'while :; do :; done'
+            sleep 0.82
+          done
+          EOS
+          chmod +x /usr/local/bin/finops-load.sh
+          systemd-run --unit=finops-load --description="finops-framework test CPU load" /usr/local/bin/finops-load.sh
+      Tags:
+        - {Key: Name, Value: finops-scenario-S9}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S9}
+        - {Key: Project, Value: finops-scenarios}
+        - {Key: CostCenter, Value: finops-scenarios}
+
+  # ---------- S6 (ScenarioSet=S6_ONLY, us-east-1) ----------
+  S6Volume:
+    Type: AWS::EC2::Volume
+    Condition: IsS6Only
+    Properties:
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Size: 1
+      VolumeType: gp3
+      Tags:
+        - {Key: Name, Value: finops-scenario-S6}
+        - {Key: finops-test, Value: "true"}
+        - {Key: finops-scenario, Value: S6}
+        - {Key: Project, Value: finops-scenarios}
+        - {Key: CostCenter, Value: finops-scenarios}
+
+Outputs:
+  ScenarioSet:
+    Value: !Ref ScenarioSet
+  S1InstanceId:
+    Condition: IsAll
+    Value: !Ref S1Instance
+  S1nInstanceId:
+    Condition: IsAll
+    Value: !Ref S1nInstance
+  S2VolumeId:
+    Condition: IsAll
+    Value: !Ref S2Volume
+  S2nVolumeId:
+    Condition: IsAll
+    Value: !Ref S2nVolume
+  S3PublicIp:
+    Condition: IsAll
+    Value: !Ref S3Eip
+  S3AllocationId:
+    Condition: IsAll
+    Value: !GetAtt S3Eip.AllocationId
+  S7InstanceId:
+    Condition: IsAll
+    Value: !Ref S7Instance
+  S3nPublicIp:
+    Condition: WithDnsZone
+    Value: !Ref S3nEip
+  S3nHostedZoneId:
+    Condition: WithDnsZone
+    Value: !Ref S3nHostedZone
+  S4DbInstanceIdentifier:
+    Condition: WithRds
+    Value: !Ref S4Database
+  S8dInstanceId:
+    Condition: WithNvme
+    Value: !Ref S8dInstance
+  S9InstanceId:
+    Condition: WithLoad
+    Value: !Ref S9Instance
+  S6VolumeId:
+    Condition: IsS6Only
+    Value: !Ref S6Volume
