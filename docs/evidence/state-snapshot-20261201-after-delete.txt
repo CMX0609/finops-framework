@@ -1,0 +1,263 @@
+﻿=== snapshot 2026-12-01T21:23:56.9130001+08:00
+=== git
+25e0a70 STATE: Step 4.6 done, M4 bullets 3 and 4 met (6 of 8), next step 4.7 framework delete and redeploy
+658d5c7 Step 4.6b: us-east-1 clean-deploy test passed and removed, teardown-test-region.sh fixed for Git Bash paths
+163d474 STATE: Step 4.6a built, open issue 27 fixed with layer 8, next step 4.6b live us-east-1 test
+0a5a183 Step 4.6a: us-east-1 test-region settings, deploy.sh --test-region, teardown-test-region.sh, and the layer bytecode guard for open issue 27
+008ff91 STATE: Step 4.5 scenario template checked live, M4 tracker 4 of 8, next step 4.6 us-east-1 clean-deploy test
+04b98c7 Step 4.5: scenario template with optional costly scenarios, estate file, deploy and teardown scripts, M4 scenario check passed
+ea1c5d5 STATE: Step 4.4 dashboard page live, M4 dashboard bullet met, next step 4.5 scenario template
+8ed9ad6 Step 4.4: dashboard page with Chart.js 4.6.2, uploaded by deploy.sh, live through CloudFront and refresh checked
+947c848 STATE: Step 4.3 reporter deployed and checked, D4 and issue 18 closed, next step 4.4 dashboard page
+8bc4671 Step 4.3: finops-reporter with weekly schedule, alarm and log group (D4 closed), digest wording fix (issue 18), deployed and first run checked
+92d0cae STATE: Step 4.2 CloudFront dashboard deployed, next step 4.3 reporter
+8199828 Step 4.2: CloudFront dashboard distribution with OAC over dashboard/ in the reports bucket, deployed and access-tested
+--- status
+ M scripts/state_snapshot.ps1
+?? docs/evidence/state-snapshot-20261201-after-delete.txt
+=== stacks
+finops-foundation	UPDATE_COMPLETE	2026-11-30T09:17:27.634000+00:00
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:28 char:9
++         aws cloudformation describe-stacks --stack-name $s --query "S ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ValidationError) when calling the DescribeStacks operation: Stack with id finops-framework does not exist
+=== framework parameters
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:31 char:34
++ ... rameters" { aws cloudformation describe-stacks --stack-name $Fw --que ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ValidationError) when calling the DescribeStacks operation: Stack with id finops-framework does not exist
+=== framework outputs
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:32 char:31
++ ...  outputs" { aws cloudformation describe-stacks --stack-name $Fw --que ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ValidationError) when calling the DescribeStacks operation: Stack with id finops-framework does not exist
+=== foundation parameters
+CreateAccountWide	true
+CreateDashboard	true
+ProtectAuditRecords	true
+CreateConfigRecorder	true
+AlertEmail	chaimx94666@gmail.com
+ApproverEmail	diona4800@gmail.com
+SlackWebhookUrl	****
+ExistingMonitorArn	arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6
+CreateAnomalyMonitor	false
+EnableSlack	true
+=== foundation outputs
+AnomalyMonitorArn	arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6
+StateTableArn	arn:aws:dynamodb:ap-southeast-1:048792022733:table/finops-resource-state
+AuditBucketArn	arn:aws:s3:::finops-audit-048792022733-ap-southeast-1
+SigningKeySecretArn	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix
+ReportsBucketName	finops-reports-048792022733-ap-southeast-1
+ApprovalsTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-approvals
+AlertsTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-alerts
+StateTableName	finops-resource-state
+AuditBucketName	finops-audit-048792022733-ap-southeast-1
+DashboardDistributionId	ECH3DY6NVVNP7
+AnomalyRawTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw
+AnomalySubscriptionArn	arn:aws:ce::048792022733:anomalysubscription/199fb584-9689-450f-ba1b-3399cc7942bc
+SlackWebhookSecretArn	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/slack-webhook-v42Kkz
+ReportsBucketArn	arn:aws:s3:::finops-reports-048792022733-ap-southeast-1
+TrailArn	arn:aws:cloudtrail:ap-southeast-1:048792022733:trail/finops-trail
+DashboardUrl	https://dt1x3vdyam2wu.cloudfront.net/
+=== exports
+finops-foundation-AlertsTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-alerts
+finops-foundation-AnomalyRawTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw
+finops-foundation-ApprovalsTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-approvals
+finops-foundation-AuditBucketArn	arn:aws:s3:::finops-audit-048792022733-ap-southeast-1
+finops-foundation-AuditBucketName	finops-audit-048792022733-ap-southeast-1
+finops-foundation-DashboardDistributionId	ECH3DY6NVVNP7
+finops-foundation-DashboardUrl	https://dt1x3vdyam2wu.cloudfront.net/
+finops-foundation-ReportsBucketArn	arn:aws:s3:::finops-reports-048792022733-ap-southeast-1
+finops-foundation-ReportsBucketName	finops-reports-048792022733-ap-southeast-1
+finops-foundation-SigningKeySecretArn	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix
+finops-foundation-SlackWebhookSecretArn	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/slack-webhook-v42Kkz
+finops-foundation-StateTableArn	arn:aws:dynamodb:ap-southeast-1:048792022733:table/finops-resource-state
+finops-foundation-StateTableName	finops-resource-state
+=== lambda functions
+=== remediator env
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:39 char:28
++ ... ator env" { aws lambda get-function-configuration --function-name fin ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ResourceNotFoundException) when calling the GetFunctionConfiguration operation: Function not found: arn:aws:lambda:ap-southeast-1:048792022733:function:finops-remediator
+
+Additional error details:
+Type: User
+=== approval handler env
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:40 char:34
++ ... dler env" { aws lambda get-function-configuration --function-name fin ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ResourceNotFoundException) when calling the GetFunctionConfiguration operation: Function not found: arn:aws:lambda:ap-southeast-1:048792022733:function:finops-approval-handler
+
+Additional error details:
+Type: User
+=== remediator event invoke config
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:41 char:44
++ ... e config" { aws lambda get-function-event-invoke-config --function-na ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ResourceNotFoundException) when calling the GetFunctionEventInvokeConfig operation: The function arn:aws:lambda:ap-southeast-1:048792022733:function:finops-remediator:$LATEST doesn't have an EventInvokeConfig
+
+Additional error details:
+Type: User
+=== function url
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:42 char:26
++ ... tion url" { aws lambda get-function-url-config --function-name finops ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ResourceNotFoundException) when calling the GetFunctionUrlConfig operation: The resource you requested does not exist.
+
+Additional error details:
+Type: User
+=== handler resource policy actions
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:44 char:6
++     (aws lambda get-policy --function-name finops-approval-handler -- ...
++      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ResourceNotFoundException) when calling the GetPolicy operation: The resource you requested does not exist.
+
+Additional error details:
+Type: User
+    
+=== layers
+=== schedules
+=== alarms
+=== tables
+finops-resource-state	ACTIVE	PAY_PER_REQUEST	26
+resource_arn	HASH
+waste_type	RANGE
+status-index	status	last_seen	ALL
+DISABLED	None
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:57 char:9
++         aws dynamodb describe-table --table-name $t --query "Table.[T ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ResourceNotFoundException) when calling the DescribeTable operation: Requested resource not found: Table: finops-approvals not found
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:58 char:9
++         aws dynamodb describe-table --table-name $t --query "Table.Ke ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ResourceNotFoundException) when calling the DescribeTable operation: Requested resource not found: Table: finops-approvals not found
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:59 char:9
++         aws dynamodb describe-table --table-name $t --query "Table.Gl ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ResourceNotFoundException) when calling the DescribeTable operation: Requested resource not found: Table: finops-approvals not found
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:60 char:9
++         aws dynamodb describe-time-to-live --table-name $t --query "T ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ResourceNotFoundException) when calling the DescribeTimeToLive operation: Requested resource not found: Table: finops-approvals not found
+=== state records by status
+DETECTED 0
+EXCLUDED 2
+IN_PROGRESS 0
+PENDING_APPROVAL 0
+REJECTED 0
+SNAPSHOT_PENDING 0
+REMEDIATED 8
+RESOLVED 16
+FAILED 0
+=== non-RESOLVED records (waste, arn, status, action, saving, snapshot)
+ebs-unattached	arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-007309f575d3ca645	EXCLUDED	None	None	None
+ebs-unattached	arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-06e3d153de718073b	EXCLUDED	None	None	None
+untagged	arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-0600fd3dc751a2a93	REMEDIATED	tag	0	None
+untagged	arn:aws:ec2:ap-southeast-1:048792022733:instance/i-08864c445ad18c67f	REMEDIATED	tag	0	None
+ebs-unattached	arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-0c49b43eb42a9fdb1	REMEDIATED	snapshot-and-delete	0.046	snap-0c32e0a7672ab66db
+eip-unassociated	arn:aws:ec2:ap-southeast-1:048792022733:elastic-ip/eipalloc-015551dc721035be4	REMEDIATED	release	3.65	None
+ec2-idle	arn:aws:ec2:ap-southeast-1:048792022733:instance/i-08864c445ad18c67f	REMEDIATED	stop	9.636	None
+untagged	arn:aws:rds:ap-southeast-1:048792022733:db:finops-m3-db	REMEDIATED	tag	0	None
+rds-idle	arn:aws:rds:ap-southeast-1:048792022733:db:finops-m3-db	REMEDIATED	snapshot-and-delete	19.11	finops-final-finops-m3-db-20261127-163822
+ebs-unattached	arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-0fca8c2075f2fa4aa	REMEDIATED	snapshot-and-delete	0.046	snap-05d1782f92c664f62
+=== approvals table item count
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:76 char:40
++ ... em count" { aws dynamodb scan --table-name finops-approvals --select  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (ResourceNotFoundException) when calling the Scan operation: Requested resource not found
+=== sns subscriptions
+arn:aws:sns:ap-southeast-1:048792022733:finops-approvals	email	diona4800@gmail.com	arn:aws:sns:ap-southeast-1:048792022733:finops-approvals:9a17454b-a519-45fb-bdec-fbb379bbf486
+arn:aws:sns:ap-southeast-1:048792022733:finops-alerts	email	chaimx94666@gmail.com	arn:aws:sns:ap-southeast-1:048792022733:finops-alerts:12683cab-5c29-4d85-8976-ebda2ba3e56e
+=== email subscriptions (authenticated)
+arn:aws:sns:ap-southeast-1:048792022733:finops-approvals:9a17454b-a519-45fb-bdec-fbb379bbf486  ConfirmationWasAuthenticated=true
+arn:aws:sns:ap-southeast-1:048792022733:finops-alerts:12683cab-5c29-4d85-8976-ebda2ba3e56e  ConfirmationWasAuthenticated=true
+=== s3 record counts
+finops-audit-048792022733-ap-southeast-1/remediation-audit/  68
+finops-reports-048792022733-ap-southeast-1/findings/  178
+finops-reports-048792022733-ap-southeast-1/anomalies/  2
+finops-reports-048792022733-ap-southeast-1/costs/  4
+finops-reports-048792022733-ap-southeast-1/dashboard/  4
+=== secrets (names only)
+finops/approval-signing-key	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix
+finops/slack-webhook	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/slack-webhook-v42Kkz
+=== buckets
+finops-audit-048792022733-ap-southeast-1	finops-reports-048792022733-ap-southeast-1
+=== log groups
+=== iam roles
+=== remediator role statements
+aws : 
+At C:\Users\Maxcm\finops-framework\scripts\state_snapshot.ps1:102 char:5
++     aws iam get-role-policy --role-name $r --policy-name finops-remed ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+aws: [ERROR]: An error occurred (NoSuchEntity) when calling the GetRolePolicy operation: The role with name None cannot be found.
+=== test resources (both regions)
+-- ap-southeast-1
+instances (not terminated): 
+volumes: 
+addresses: 
+ebs snapshots (self): 
+rds instances: 
+rds manual snapshots: 
+-- us-east-1
+instances (not terminated): 
+volumes: 
+addresses: 
+ebs snapshots (self): 
+rds instances: 
+rds manual snapshots: 

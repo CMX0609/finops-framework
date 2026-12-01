@@ -1,0 +1,277 @@
+﻿=== snapshot 2026-12-01T21:31:46.0328407+08:00
+=== git
+25e0a70 STATE: Step 4.6 done, M4 bullets 3 and 4 met (6 of 8), next step 4.7 framework delete and redeploy
+658d5c7 Step 4.6b: us-east-1 clean-deploy test passed and removed, teardown-test-region.sh fixed for Git Bash paths
+163d474 STATE: Step 4.6a built, open issue 27 fixed with layer 8, next step 4.6b live us-east-1 test
+0a5a183 Step 4.6a: us-east-1 test-region settings, deploy.sh --test-region, teardown-test-region.sh, and the layer bytecode guard for open issue 27
+008ff91 STATE: Step 4.5 scenario template checked live, M4 tracker 4 of 8, next step 4.6 us-east-1 clean-deploy test
+04b98c7 Step 4.5: scenario template with optional costly scenarios, estate file, deploy and teardown scripts, M4 scenario check passed
+ea1c5d5 STATE: Step 4.4 dashboard page live, M4 dashboard bullet met, next step 4.5 scenario template
+8ed9ad6 Step 4.4: dashboard page with Chart.js 4.6.2, uploaded by deploy.sh, live through CloudFront and refresh checked
+947c848 STATE: Step 4.3 reporter deployed and checked, D4 and issue 18 closed, next step 4.4 dashboard page
+8bc4671 Step 4.3: finops-reporter with weekly schedule, alarm and log group (D4 closed), digest wording fix (issue 18), deployed and first run checked
+92d0cae STATE: Step 4.2 CloudFront dashboard deployed, next step 4.3 reporter
+8199828 Step 4.2: CloudFront dashboard distribution with OAC over dashboard/ in the reports bucket, deployed and access-tested
+--- status
+ M scripts/state_snapshot.ps1
+?? docs/evidence/state-snapshot-20261201-after-delete.txt
+?? docs/evidence/state-snapshot-20261201-after-redeploy.txt
+=== stacks
+finops-foundation	UPDATE_COMPLETE	2026-11-30T09:17:27.634000+00:00
+finops-framework	CREATE_COMPLETE	2026-12-01T13:29:27.114000+00:00
+=== framework parameters
+AllowAutoDestructive	false
+RdsRecheckHours	24
+FoundationStackName	finops-foundation
+Mode	ACTIVE
+SafetyProfile	LAB
+Profile	TEST
+EipGraceDays	7
+EbsGraceDays	14
+CpuThreshold	5
+ScanRegions	ALL
+Ec2ObservationHours	168
+RdsObservationHours	168
+RdsEscalateAfterStops	1
+EnableSlack	true
+=== framework outputs
+AnomalyProcessorRoleArn	arn:aws:iam::048792022733:role/finops-framework-AnomalyProcessorRole-0xGMkF9JmSVP
+ScannerRdsRoleName	finops-framework-ScannerRdsRole-jI9dALXhjNLw
+CommonLayerArn	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9
+ScannerTagsFunctionName	finops-scanner-tags
+ScannerEipRoleName	finops-framework-ScannerEipRole-zRjZIFA6Ycv6
+RemediatorRoleName	finops-framework-RemediatorRole-YkVtQVeviKt5
+ApprovalHandlerRoleName	finops-framework-ApprovalHandlerRole-8Bof2iZQVFEW
+ReporterRoleName	finops-framework-ReporterRole-4BxeLMBL98Ve
+ScannerEipRoleArn	arn:aws:iam::048792022733:role/finops-framework-ScannerEipRole-zRjZIFA6Ycv6
+SchedulerRoleArn	arn:aws:iam::048792022733:role/finops-framework-SchedulerRole-zki1KP7JLkHE
+ApprovalsTableName	finops-approvals
+ScannerTagsRoleArn	arn:aws:iam::048792022733:role/finops-framework-ScannerTagsRole-5yeSRKbC3FOC
+ApprovalHandlerRoleArn	arn:aws:iam::048792022733:role/finops-framework-ApprovalHandlerRole-8Bof2iZQVFEW
+ScannerRdsFunctionName	finops-scanner-rds
+ReporterFunctionName	finops-reporter
+SlackNotifierRoleName	finops-framework-SlackNotifierRole-OJGpCOvYoU1I
+ReporterRoleArn	arn:aws:iam::048792022733:role/finops-framework-ReporterRole-4BxeLMBL98Ve
+ScannerEbsFunctionName	finops-scanner-ebs
+SafetyProfileDeployed	LAB
+ModeDeployed	ACTIVE
+ScannerTagsRoleName	finops-framework-ScannerTagsRole-5yeSRKbC3FOC
+AnomalyProcessorRoleName	finops-framework-AnomalyProcessorRole-0xGMkF9JmSVP
+ScannerEc2FunctionName	finops-scanner-ec2
+ScannerRdsRoleArn	arn:aws:iam::048792022733:role/finops-framework-ScannerRdsRole-jI9dALXhjNLw
+ScannerEipFunctionName	finops-scanner-eip
+SlackNotifierRoleArn	arn:aws:iam::048792022733:role/finops-framework-SlackNotifierRole-OJGpCOvYoU1I
+ScannerEc2RoleName	finops-framework-ScannerEc2Role-kqCYGRr3UeoZ
+ApprovalHandlerFunctionName	finops-approval-handler
+ApprovalUrl	https://jj2utxw46mjamakpzfkxq5m7lq0dikqk.lambda-url.ap-southeast-1.on.aws/
+ScannerEbsRoleName	finops-framework-ScannerEbsRole-2Ffla8FTCzCT
+ProfileDeployed	TEST
+AnomalyProcessorFunctionName	finops-anomaly-processor
+RemediatorFunctionName	finops-remediator
+SlackNotifierFunctionName	finops-slack-notifier
+RemediatorRoleArn	arn:aws:iam::048792022733:role/finops-framework-RemediatorRole-YkVtQVeviKt5
+ScannerEbsRoleArn	arn:aws:iam::048792022733:role/finops-framework-ScannerEbsRole-2Ffla8FTCzCT
+SchedulerRoleName	finops-framework-SchedulerRole-zki1KP7JLkHE
+ScannerEc2RoleArn	arn:aws:iam::048792022733:role/finops-framework-ScannerEc2Role-kqCYGRr3UeoZ
+=== foundation parameters
+CreateAccountWide	true
+CreateDashboard	true
+ProtectAuditRecords	true
+CreateConfigRecorder	true
+AlertEmail	chaimx94666@gmail.com
+ApproverEmail	diona4800@gmail.com
+SlackWebhookUrl	****
+ExistingMonitorArn	arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6
+CreateAnomalyMonitor	false
+EnableSlack	true
+=== foundation outputs
+AnomalyMonitorArn	arn:aws:ce::048792022733:anomalymonitor/9d0358a0-592b-4537-bbb5-cd3fe48f40e6
+StateTableArn	arn:aws:dynamodb:ap-southeast-1:048792022733:table/finops-resource-state
+AuditBucketArn	arn:aws:s3:::finops-audit-048792022733-ap-southeast-1
+SigningKeySecretArn	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix
+ReportsBucketName	finops-reports-048792022733-ap-southeast-1
+ApprovalsTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-approvals
+AlertsTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-alerts
+StateTableName	finops-resource-state
+AuditBucketName	finops-audit-048792022733-ap-southeast-1
+DashboardDistributionId	ECH3DY6NVVNP7
+AnomalyRawTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw
+AnomalySubscriptionArn	arn:aws:ce::048792022733:anomalysubscription/199fb584-9689-450f-ba1b-3399cc7942bc
+SlackWebhookSecretArn	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/slack-webhook-v42Kkz
+ReportsBucketArn	arn:aws:s3:::finops-reports-048792022733-ap-southeast-1
+TrailArn	arn:aws:cloudtrail:ap-southeast-1:048792022733:trail/finops-trail
+DashboardUrl	https://dt1x3vdyam2wu.cloudfront.net/
+=== exports
+finops-foundation-AlertsTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-alerts
+finops-foundation-AnomalyRawTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw
+finops-foundation-ApprovalsTopicArn	arn:aws:sns:ap-southeast-1:048792022733:finops-approvals
+finops-foundation-AuditBucketArn	arn:aws:s3:::finops-audit-048792022733-ap-southeast-1
+finops-foundation-AuditBucketName	finops-audit-048792022733-ap-southeast-1
+finops-foundation-DashboardDistributionId	ECH3DY6NVVNP7
+finops-foundation-DashboardUrl	https://dt1x3vdyam2wu.cloudfront.net/
+finops-foundation-ReportsBucketArn	arn:aws:s3:::finops-reports-048792022733-ap-southeast-1
+finops-foundation-ReportsBucketName	finops-reports-048792022733-ap-southeast-1
+finops-foundation-SigningKeySecretArn	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix
+finops-foundation-SlackWebhookSecretArn	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/slack-webhook-v42Kkz
+finops-foundation-StateTableArn	arn:aws:dynamodb:ap-southeast-1:048792022733:table/finops-resource-state
+finops-foundation-StateTableName	finops-resource-state
+=== lambda functions
+finops-scanner-eip	python3.12	arm64	256	120	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9	2026-12-01T13:30:02.615+0000
+finops-reporter	python3.12	arm64	256	120	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9	2026-12-01T13:30:02.753+0000
+finops-approval-handler	python3.12	arm64	128	10	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9	2026-12-01T13:30:06.953+0000
+finops-scanner-rds	python3.12	arm64	256	120	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9	2026-12-01T13:30:02.549+0000
+finops-slack-notifier	python3.12	arm64	128	15	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9	2026-12-01T13:30:02.683+0000
+finops-scanner-tags	python3.12	arm64	256	120	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9	2026-12-01T13:30:02.658+0000
+finops-scanner-ec2	python3.12	arm64	256	120	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9	2026-12-01T13:30:02.421+0000
+finops-remediator	python3.12	arm64	256	300	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9	2026-12-01T13:30:19.636+0000
+finops-anomaly-processor	python3.12	arm64	128	30	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9	2026-12-01T13:30:02.639+0000
+finops-scanner-ebs	python3.12	arm64	256	120	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9	2026-12-01T13:30:02.418+0000
+=== remediator env
+{
+    "AUDIT_BUCKET": "finops-audit-048792022733-ap-southeast-1",
+    "RDS_ESCALATE_AFTER_STOPS": "1",
+    "REPORTS_BUCKET": "finops-reports-048792022733-ap-southeast-1",
+    "RDS_OBSERVATION_HOURS": "168",
+    "APPROVALS_TOPIC_ARN": "arn:aws:sns:ap-southeast-1:048792022733:finops-approvals",
+    "EIP_GRACE_DAYS": "7",
+    "RDS_RECHECK_HOURS": "24",
+    "MODE": "ACTIVE",
+    "APPROVALS_TABLE": "finops-approvals",
+    "ALERTS_TOPIC_ARN": "arn:aws:sns:ap-southeast-1:048792022733:finops-alerts",
+    "CPU_THRESHOLD": "5",
+    "SAFETY_PROFILE": "LAB",
+    "EC2_OBSERVATION_HOURS": "168",
+    "SIGNING_KEY_SECRET_ARN": "arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix",
+    "EBS_GRACE_DAYS": "14",
+    "PROFILE": "TEST",
+    "ALLOW_AUTO_DESTRUCTIVE": "false",
+    "SCAN_REGIONS": "ALL",
+    "STATE_TABLE_NAME": "finops-resource-state",
+    "LOG_LEVEL": "INFO",
+    "APPROVAL_URL": "https://jj2utxw46mjamakpzfkxq5m7lq0dikqk.lambda-url.ap-southeast-1.on.aws/"
+}
+=== approval handler env
+{
+    "PROFILE": "TEST",
+    "REMEDIATOR_FUNCTION": "finops-remediator",
+    "SCAN_REGIONS": "ALL",
+    "APPROVALS_TABLE": "finops-approvals",
+    "STATE_TABLE_NAME": "finops-resource-state",
+    "LOG_LEVEL": "INFO",
+    "SIGNING_KEY_SECRET_ARN": "arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix"
+}
+=== remediator event invoke config
+0	None
+=== function url
+https://jj2utxw46mjamakpzfkxq5m7lq0dikqk.lambda-url.ap-southeast-1.on.aws/	NONE
+=== handler resource policy actions
+finops-framework-ApprovalHandlerFunctionURLInvokeAllowPublicAccess-ekIsbjOTOhaE  lambda:InvokeFunction  *
+finops-framework-ApprovalHandlerFunctionUrlPublicPermissions-WFLJ6mwFAhvy  lambda:InvokeFunctionUrl  *
+=== layers
+9	arn:aws:lambda:ap-southeast-1:048792022733:layer:finops-common:9	2026-12-01T13:29:35.131+0000
+=== schedules
+finops-scan-ebs	ENABLED	cron(0 * * * ? *)	Asia/Kuala_Lumpur	arn:aws:lambda:ap-southeast-1:048792022733:function:finops-scanner-ebs
+finops-remediate	ENABLED	cron(15 * * * ? *)	Asia/Kuala_Lumpur	arn:aws:lambda:ap-southeast-1:048792022733:function:finops-remediator
+finops-scan-ec2	ENABLED	cron(0 * * * ? *)	Asia/Kuala_Lumpur	arn:aws:lambda:ap-southeast-1:048792022733:function:finops-scanner-ec2
+finops-scan-eip	ENABLED	cron(0 * * * ? *)	Asia/Kuala_Lumpur	arn:aws:lambda:ap-southeast-1:048792022733:function:finops-scanner-eip
+finops-scan-rds	ENABLED	cron(0 * * * ? *)	Asia/Kuala_Lumpur	arn:aws:lambda:ap-southeast-1:048792022733:function:finops-scanner-rds
+finops-report	ENABLED	cron(0 2 ? * MON *)	Asia/Kuala_Lumpur	arn:aws:lambda:ap-southeast-1:048792022733:function:finops-reporter
+finops-scan-tags	ENABLED	cron(0 * * * ? *)	Asia/Kuala_Lumpur	arn:aws:lambda:ap-southeast-1:048792022733:function:finops-scanner-tags
+=== alarms
+finops-anomaly-processor-errors	OK
+finops-remediator-errors	OK
+finops-reporter-errors	OK
+finops-scanners-errors	OK
+finops-slack-notifier-errors	OK
+=== tables
+finops-resource-state	ACTIVE	PAY_PER_REQUEST	26
+resource_arn	HASH
+waste_type	RANGE
+status-index	status	last_seen	ALL
+DISABLED	None
+finops-approvals	ACTIVE	PAY_PER_REQUEST	0
+token	HASH
+None
+ENABLED	expires_at
+=== state records by status
+DETECTED 0
+EXCLUDED 2
+IN_PROGRESS 0
+PENDING_APPROVAL 0
+REJECTED 0
+SNAPSHOT_PENDING 0
+REMEDIATED 8
+RESOLVED 16
+FAILED 0
+=== non-RESOLVED records (waste, arn, status, action, saving, snapshot)
+ebs-unattached	arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-007309f575d3ca645	EXCLUDED	None	None	None
+ebs-unattached	arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-06e3d153de718073b	EXCLUDED	None	None	None
+untagged	arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-0600fd3dc751a2a93	REMEDIATED	tag	0	None
+untagged	arn:aws:ec2:ap-southeast-1:048792022733:instance/i-08864c445ad18c67f	REMEDIATED	tag	0	None
+ebs-unattached	arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-0c49b43eb42a9fdb1	REMEDIATED	snapshot-and-delete	0.046	snap-0c32e0a7672ab66db
+eip-unassociated	arn:aws:ec2:ap-southeast-1:048792022733:elastic-ip/eipalloc-015551dc721035be4	REMEDIATED	release	3.65	None
+ec2-idle	arn:aws:ec2:ap-southeast-1:048792022733:instance/i-08864c445ad18c67f	REMEDIATED	stop	9.636	None
+untagged	arn:aws:rds:ap-southeast-1:048792022733:db:finops-m3-db	REMEDIATED	tag	0	None
+rds-idle	arn:aws:rds:ap-southeast-1:048792022733:db:finops-m3-db	REMEDIATED	snapshot-and-delete	19.11	finops-final-finops-m3-db-20261127-163822
+ebs-unattached	arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-0fca8c2075f2fa4aa	REMEDIATED	snapshot-and-delete	0.046	snap-05d1782f92c664f62
+=== approvals table item count
+0
+=== sns subscriptions
+arn:aws:sns:ap-southeast-1:048792022733:finops-approvals	email	diona4800@gmail.com	arn:aws:sns:ap-southeast-1:048792022733:finops-approvals:9a17454b-a519-45fb-bdec-fbb379bbf486
+arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw	lambda	arn:aws:lambda:ap-southeast-1:048792022733:function:finops-anomaly-processor	arn:aws:sns:ap-southeast-1:048792022733:finops-anomaly-raw:7813329a-4bda-437b-bde8-0baec9596d24
+arn:aws:sns:ap-southeast-1:048792022733:finops-alerts	lambda	arn:aws:lambda:ap-southeast-1:048792022733:function:finops-slack-notifier	arn:aws:sns:ap-southeast-1:048792022733:finops-alerts:bf7125b6-2846-4f76-8e0c-4e91d34e8ba6
+arn:aws:sns:ap-southeast-1:048792022733:finops-alerts	email	chaimx94666@gmail.com	arn:aws:sns:ap-southeast-1:048792022733:finops-alerts:12683cab-5c29-4d85-8976-ebda2ba3e56e
+=== email subscriptions (authenticated)
+arn:aws:sns:ap-southeast-1:048792022733:finops-approvals:9a17454b-a519-45fb-bdec-fbb379bbf486  ConfirmationWasAuthenticated=true
+arn:aws:sns:ap-southeast-1:048792022733:finops-alerts:12683cab-5c29-4d85-8976-ebda2ba3e56e  ConfirmationWasAuthenticated=true
+=== s3 record counts
+finops-audit-048792022733-ap-southeast-1/remediation-audit/  68
+finops-reports-048792022733-ap-southeast-1/findings/  178
+finops-reports-048792022733-ap-southeast-1/anomalies/  2
+finops-reports-048792022733-ap-southeast-1/costs/  4
+finops-reports-048792022733-ap-southeast-1/dashboard/  4
+=== secrets (names only)
+finops/approval-signing-key	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/approval-signing-key-u7S9Ix
+finops/slack-webhook	arn:aws:secretsmanager:ap-southeast-1:048792022733:secret:finops/slack-webhook-v42Kkz
+=== buckets
+finops-audit-048792022733-ap-southeast-1	finops-reports-048792022733-ap-southeast-1
+=== log groups
+/aws/lambda/finops-anomaly-processor	30
+/aws/lambda/finops-approval-handler	30
+/aws/lambda/finops-remediator	30
+/aws/lambda/finops-reporter	30
+/aws/lambda/finops-scanner-ebs	30
+/aws/lambda/finops-scanner-ec2	30
+/aws/lambda/finops-scanner-eip	30
+/aws/lambda/finops-scanner-rds	30
+/aws/lambda/finops-scanner-tags	30
+/aws/lambda/finops-slack-notifier	30
+=== iam roles
+finops-framework-AnomalyProcessorRole-0xGMkF9JmSVP
+finops-framework-ApprovalHandlerRole-8Bof2iZQVFEW
+finops-framework-RemediatorRole-YkVtQVeviKt5
+finops-framework-ReporterRole-4BxeLMBL98Ve
+finops-framework-ScannerEbsRole-2Ffla8FTCzCT
+finops-framework-ScannerEc2Role-kqCYGRr3UeoZ
+finops-framework-ScannerEipRole-zRjZIFA6Ycv6
+finops-framework-ScannerRdsRole-jI9dALXhjNLw
+finops-framework-ScannerTagsRole-5yeSRKbC3FOC
+finops-framework-SchedulerRole-zki1KP7JLkHE
+finops-framework-SlackNotifierRole-OJGpCOvYoU1I
+=== remediator role statements
+StopEc2	SnapshotEbs	TagEc2	StopRds	SnapshotAndTagRds	DestructiveBySafetyProfile	DenyWritesOnExcluded	LiveRecheck	LiveRecheckDns	StateTable	ApprovalsTable	WriteAuditRecords	WriteFindings	PublishAlertsAndApprovals	ReadSigningKey	OwnLogGroup
+=== test resources (both regions)
+-- ap-southeast-1
+instances (not terminated): 
+volumes: 
+addresses: 
+ebs snapshots (self): 
+rds instances: 
+rds manual snapshots: 
+-- us-east-1
+instances (not terminated): 
+volumes: 
+addresses: 
+ebs snapshots (self): 
+rds instances: 
+rds manual snapshots: 

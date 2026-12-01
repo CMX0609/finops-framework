@@ -74,7 +74,25 @@ Section "non-RESOLVED records (waste, arn, status, action, saving, snapshot)" {
     }
 }
 Section "approvals table item count" { aws dynamodb scan --table-name finops-approvals --select COUNT --query Count --output text }
-Section "sns subscriptions" { aws sns list-subscriptions --query "Subscriptions[?contains(TopicArn,'finops')].[TopicArn,Protocol,Endpoint]" --output text }
+Section "sns subscriptions" { aws sns list-subscriptions --query "Subscriptions[?contains(TopicArn,'finops')].[TopicArn,Protocol,Endpoint,SubscriptionArn]" --output text }
+# Step 4.7: the email subscriptions must survive a framework delete unchanged.
+Section "email subscriptions (authenticated)" {
+    $subs = aws sns list-subscriptions --query "Subscriptions[?contains(TopicArn,'finops') && Protocol=='email'].SubscriptionArn" --output text
+    foreach ($a in ($subs -split "\s+" | Where-Object { $_ -and $_ -ne "None" })) {
+        "$a  ConfirmationWasAuthenticated=" + (aws sns get-subscription-attributes --subscription-arn $a --query "Attributes.ConfirmationWasAuthenticated" --output text)
+    }
+}
+# Step 4.7: record counts under each prefix the framework writes (foundation buckets).
+Section "s3 record counts" {
+    $audit = aws cloudformation describe-stacks --stack-name $Fd --query "Stacks[0].Outputs[?OutputKey=='AuditBucketName'].OutputValue" --output text
+    $reports = aws cloudformation describe-stacks --stack-name $Fd --query "Stacks[0].Outputs[?OutputKey=='ReportsBucketName'].OutputValue" --output text
+    foreach ($p in @(@($audit, "remediation-audit/"), @($reports, "findings/"), @($reports, "anomalies/"),
+                     @($reports, "costs/"), @($reports, "dashboard/"))) {
+        $keys = aws s3api list-objects-v2 --bucket $p[0] --prefix $p[1] --query "Contents[].Key" --output text
+        $n = @($keys -split "\s+" | Where-Object { $_ -and $_ -ne "None" }).Count
+        "$($p[0])/$($p[1])  $n"
+    }
+}
 Section "secrets (names only)" { aws secretsmanager list-secrets --query "SecretList[].[Name,ARN]" --output text }
 Section "buckets" { aws s3api list-buckets --query "Buckets[?starts_with(Name,'finops-')].Name" --output text }
 Section "log groups" { aws logs describe-log-groups --log-group-name-prefix /aws/lambda/finops- --query "logGroups[].[logGroupName,retentionInDays]" --output text }
