@@ -2,7 +2,7 @@
 
 Project: Event-driven serverless FinOps framework on AWS (FYP, TP071180 Chai Ming Xuan)
 Build specification: FYP Development Plan 6.0_Final. Intent: Investigation Report (IR).
-Status: Phase 1 (M1 design), updated in Phases 2, 3 and 4. First written 2026-11-22. Account 048792022733, home region ap-southeast-1.
+Status: Phase 1 (M1 design), updated in Phases 2, 3, 4 and 5. First written 2026-11-22. Account 048792022733, home region ap-southeast-1.
 
 This document holds every number and rule the code is built against, so they can be checked here instead of being read out of the source. Section 3.1.3 of the IR asks for exactly that: thresholds written down with their observation windows where a supervisor can see them. When a later phase changes a value, the change goes here first.
 
@@ -871,3 +871,114 @@ As run. The first `sam delete` (CloudTrail DeleteStack 21:20:35 MYT) came before
 What a redeploy costs, for the report and open issue 28: approval links sent before it stop working (handled by the sweep, as shown); function logs from before it are deleted (audit records and CloudTrail are kept); role names, subscription ARNs and the layer version number change, so STATE is refreshed from scripts/state_snapshot.ps1 afterwards; while the framework is absent, finops-anomaly-raw has no subscriber and SNS drops any anomaly alert published then (about 10 and 5 minutes here); and a scheduled run that falls inside the gap is skipped, not run later (none did). scripts/state_snapshot.ps1 gained the subscription ARNs, each email subscription's ConfirmationWasAuthenticated, and object counts per prefix for this step.
 
 Phase 4 carries in: open issues 6, 11, 18 (digest wording, tidied in Step 4.3), 19, 20, 21 and 22, and D4's last item (closed by Section 14.3).
+
+## 15. Phase 5: evaluation (design approved 2026-12-02)
+
+Phase 5 runs the plan's scenario set and scores the framework against a ground truth written down before the first session (M5 bullet 1). This section fixes everything the plan leaves open before any session runs: the session plan, the ground truth and how it is scored, the definition of each measured result, the Compute Optimizer agreement test and the evaluation survey. Fixing the scoring rules now means no result can be scored by a rule chosen after it was seen. All seven decisions were approved as recommended on 2026-12-02. None changes the plan, so there is no new deviation. Phase 5 starts on 2026-12-02, about nine weeks before the plan's W14 (1 Feb 2027), because Phases 2 to 4 finished early. That is a change of schedule only.
+
+### 15.1 Build order
+
+| Step | Content | M5 exit bullet |
+| --- | --- | --- |
+| 5.1 | This design | |
+| 5.2 | scenarios/ground-truth.csv, scripts/evaluate.py, tests/test_evaluate.py, this section. Committed before Session 1's first CreateStack | 1 |
+| 5.3 | Session 1: DRY_RUN, the Compute Optimizer long run and S9 | 2, 3 |
+| 5.4 | Session 2: APPROVAL, demo video recorded | 3 |
+| 5.5 | Session 3: ACTIVE | 3 |
+| 5.6 | Scoring: results tables, snapshot IDs, screenshots; teardown check and the account back to framework-only spend | 4, 5 |
+| 5.7 | Step 4.8 Amazon Quick (closes M4 bullet 8) | |
+| 5.8 | Final deployment, open issue 20 (Profile STANDARD, RdsEscalateAfterStops 3, Mode decided then), before 1 Jan 2027 | |
+| 5.9 | Evaluation survey: questionnaire, ethics form, pilot, distribution, analysis | |
+| 5.10 | Framework running cost for December 2026 and January 2027 | |
+| 5.11 | M5 sign-off and final report | 6 |
+
+The M5 bullet 1 evidence is the commit time of scenarios/ground-truth.csv against the CloudTrail CreateStack time of Session 1's finops-scenarios stack. results.md also prints the file's SHA-256, so the scored file can be matched to the committed one.
+
+### 15.2 Sessions (decision 1)
+
+Each session deploys finops-scenarios in ap-southeast-1 (ScenarioSet=ALL) and us-east-1 (S6_ONLY) under Profile=TEST, as the plan says, and follows the same order: deploy straight after a :15 remediator run so every resource exists at the next :00 scan (this is also what lets S5 tag all three targets in one run); run evaluate.py capture; run the reporter by hand and screenshot the dashboard; run teardown-scenarios.sh. The Mode change before each session is a samconfig.toml [framework] edit and `DEPLOY_CONFIRM=true ./deploy.sh`.
+
+| | Session 1 (DRY_RUN) | Session 2 (APPROVAL) | Session 3 (ACTIVE) |
+| --- | --- | --- | --- |
+| Deploy | `./scenarios/deploy-scenarios.sh --rds --dns --nvme --load` | `--rds --dns --nvme` | `--rds --dns --nvme` |
+| During the session | After the second digest (about 2 h, once EC2 and RDS have been judged): `--load --no-estate` removes S4, the S3n zone (well inside its 12 hours) and S8d. After 24 h: `--no-estate` removes S9 | S8d switched off (`--rds --dns --no-estate`) once its approval request arrives. After the framework stops S4: `aws rds start-db-instance` by hand (S4e) | as Session 2 |
+| Approvals given | none (DRY_RUN never claims) | S1, S2, S3, S4, S4e, S6 | S2, S3, S4e, S6 (S1 and S4 stop automatically) |
+| Ends | When Compute Optimizer has a rightsizing finding for both S1 and S1n, at most 56 h | When S4e's final snapshot exists and S2 and S6 are deleted | as Session 2 |
+| Length and cost | up to 56 h, about USD 6 | about 5 to 6 h, about USD 1 | about 5 to 6 h, about USD 1 |
+
+S9 runs in Session 1 instead of its own session (a change to Section 14.6's plan for it). Section 14.6 kept S9 apart because its USD 87.60 a month would swamp a session's recovery rate. In DRY_RUN the rate is 0% by definition, so that reason does not apply, and a separate day is saved. DRY_RUN also means nothing can stop S9 if it were wrongly flagged. The cost is a diluted "detected but not removed" share for Session 1, which the report states. Cost Anomaly Detection works from Cost Explorer data that can lag by up to 24 hours, so an anomaly from S9's first day can arrive late in the session or after it; `evaluate.py anomalies` reads it later.
+
+S8d runs in all three sessions, about 2 h each, because TEST still needs the full 1 h window before a running instance is judged: about USD 0.70 against the plan's "under 0.50" line. In Sessions 2 and 3 it is switched off once its approval request arrives and is not approved: the request, with its local-data warning, is the result (never an automatic stop). Approving it would only repeat S1's stop. Total for the three sessions is about USD 8; December's spend is expected to trip the 50% and probably 80% alerts of the USD 10 budget.
+
+### 15.3 Ground truth and scoring (decision 2)
+
+scenarios/ground-truth.csv holds one row per labelled pair plus the negative controls and outcome checks. Columns: scenario (the label estate.py gives the resource: S1, S1r, "S1n root" and so on), kind, region, waste_type, label (positive, negative, outcome, anomaly, optimizer), source (live, unit), checks, expect_DRY_RUN, expect_APPROVAL, expect_ACTIVE, note.
+
+| Rows | Content |
+| --- | --- |
+| Positive pairs, live (11 in a full session) | S1 ec2-idle and untagged, S1r untagged, S2 ebs-unattached, S3 and S3n eip-unassociated, S4 rds-idle and untagged, S6 ebs-unattached, S7 ec2-idle (as EXCLUDED), S8d ec2-idle |
+| Negative controls (any record on them is a false positive) | S1n, S2n, S9 and the root volumes of S1n, S7, S8d and S9 |
+| Attribute checks on positive pairs, scored apart from the pairs | S1 storage_class=ebs; S3 dns_referenced=false and S3n true; S7 status=EXCLUDED; S8d storage_class=local-nvme |
+| Outcome rows | S4e (stop_cycles>=1, then snapshot-and-delete through approval), S5 (CostCenter=unassigned on S1, S1r and S4 in one remediator run), S9 (one cost anomaly, may not fire) |
+| Unit row | S8 (instance-store root, moto): tests/test_scanner_ec2.py::test_instance_store_root_is_classified and tests/test_remediator_actions.py::test_instance_store_root_is_never_stopped. Reported beside the live figures, not inside them: a mocked pass cannot fail the way a live one can |
+| Optimizer rows | Section 15.7 |
+
+Expected outcomes are written as the action codes evaluate.py reads from the remediator's audit records: tag, stop:auto, stop:approved, request:<planned action>, snapshot:approved, delete-volume, release:approved, delete-rds:approved, plus "alert" (alerted, no action), "untouched" (neither) and "n/a". For example S2 in ACTIVE is request:snapshot-and-delete+snapshot:approved+delete-volume, because AllowAutoDestructive=false keeps the approval gate (R3) and the delete waits for the snapshot (R4). A positive row passes when the pair was alerted and its set of action codes equals the expected set. Housekeeping actions (sweep-reset, resolved-on-recheck and similar) are listed but do not count.
+
+Scoring rules:
+
+- A pair is flagged when the state table holds a record for an estate resource and that waste type, with first_seen up to the capture. Every session's resources have new IDs (the database has no fixed identifier, Section 14.6), so no record from an earlier session can match. The capture runs before teardown, so a record written during teardown (teardown can briefly leave S2n detached) is never scored.
+- An EXCLUDED record counts as flagged: the scanners write EXCLUDED only when the waste condition matched (Section 13, exclusion choice).
+- Precision and recall per session, and pooled over the three sessions by adding their counts.
+- A record in the session window for a resource outside the estate is listed, not scored.
+- A scenario switched off before the capture (S4, S3n, S8d and S9 in Session 1; S8d in Sessions 2 and 3) is still in that session's estate file, so its pairs are scored.
+
+### 15.4 Time-to-remediation (decision 3)
+
+Measured per scenario from first_seen to the timestamp of the audit record of the action that ended the charge: the stop (EC2, RDS), the tag, the release, the volume delete (not the snapshot), or for S4e the RDS delete. The time is split into the wait before the request (the grace period or the next run), the approval wait (a person), and decision to done (for EBS, the wait for the snapshot to complete). The time from deploy to first_seen is reported too. S4e is measured from its re-alert after the stop, because first_seen is not restarted when a stopped record returns to DETECTED (Section 7). Audit timestamps are the run's start time, so a run's records share one time and their order comes from the sequence number in the key.
+
+Every figure is a TEST-profile measurement. A separate column, computed from the STANDARD parameters and labelled as computed, says what STANDARD would add: 167 h of observation before first_seen for EC2 and RDS, 14 days of EBS grace and 7 days of EIP grace before the request, a 24 h re-check and escalation after 3 stops for S4e, nothing for tagging. STANDARD also runs daily instead of hourly and keeps approval links for 72 h (D8). Computed and measured figures are never added together.
+
+### 15.5 Recovery rate (decision 4)
+
+Per session, per waste type and in total, with the plan's one denominator for every part: the estate file's total_monthly_usd. Removed = est_monthly_saving_usd of the session's estate records that ended REMEDIATED with remediated_at inside the session window. Because every part has the same denominator, the waste types add up to the total. No pooled rate: each session has its own estate. Session 1 is 0% by construction (R1).
+
+Untagged findings count 0 on both sides, as Section 10 already says for savings: tagging gives spend an owner but removes no cost. Beside the rate, as the plan asks, the share detected but not removed: the monthly cost of every detected pair that removes cost and did not end REMEDIATED (alert-only, excluded, open, or removed by the operator when a switch was turned off).
+
+The dashboard's "not removed" figure (reporter, Section 14.5) sums every open record's cost, so an idle instance that is also untagged is counted twice. This is open issue 29: it only inflates the dashboard's not-removed share while untagged findings stay open (DRY_RUN), and the report quotes evaluate.py's figures, not the dashboard's. Changing the reporter is left to a later step if needed.
+
+### 15.6 Framework running cost (decision 5)
+
+The plan's measure is Cost Explorer filtered by Project=finops-framework. Some framework charges may have no resource tag in billing (Config items and Cost Explorer API requests are likely), so the filter alone could understate the cost. Step 5.10 groups by the Project tag for each month and reports three lines: finops-framework (the plan's figure), finops-scenarios, and the untagged spend by service. The untagged spend from services the framework uses is reported as the upper bound. Two months: December 2026 (Profile TEST, hourly runs) and January 2027 (STANDARD, daily), which is why the final deployment (Step 5.8) comes before 1 January. Cost Explorer filters exclude credits (RECORD_TYPE Usage), as the reporter does.
+
+### 15.7 Compute Optimizer agreement (decision 6)
+
+From hour 30 of Session 1, `python scripts/evaluate.py optimizer --session s1-dry-run` runs about every 6 h. It reads S1 and S1n from the estate file and asks Compute Optimizer (ap-southeast-1) for GetEC2InstanceRecommendations and GetIdleRecommendations. The idle API is separate from the rightsizing API, and the rightsizing record also carries its own idle flag, so "S1n is not idle" is checked in both. Each run saves both responses to docs/evidence/phase5/s1-dry-run/optimizer-<UTC time>.json, and a console screenshot is taken when both instances have a finding. The agreement test is fixed in the ground truth: S1 agrees with ec2-idle if its rightsizing finding is anything other than Underprovisioned (most likely Optimized or Overprovisioned), and S1n agrees with no finding if neither API calls it idle. If either instance still has no finding at the 56-hour cap, the result is recorded as absent, not dropped.
+
+### 15.8 Evaluation survey (decision 7)
+
+Section 1.5.1.6 of the IR is kept (confirmed required by the user, 2026-12-02). The survey also serves as the second testing technique the APU guideline asks for in Chapter 5, next to the scenario tests: the System Usability Scale is one of the techniques the guideline names, and it is run with the intended target audience.
+
+| Item | Design |
+| --- | --- |
+| Questionnaire | Same shape as the IR survey: consent on the first screen; Section A role group (the IR's four groups) and demographics for the appendix; Section B the 10 standard SUS items; Section C six to eight five-point Likert items on relevance, tied to R1, R2, R3, R6, R10, R11 and R13; two open questions. At most 10 minutes. Piloted with two or three people from the target groups |
+| What respondents rate | A demo video and the live dashboard. They do not use the approval flow themselves, and the report says so as a limitation of the SUS score |
+| Ethics | The APU guideline requires the questions to be verified by the supervisor through the ethics form. Before anything is sent, the supervisor confirms whether the IR's fast-track approval covers a second survey or a new form is needed |
+| Demo video | At most 5 minutes, recorded in Session 2: one-command deploy (shortened), the digest by email and Slack, an approval request, the confirmation page and Approve, the audit record, the dashboard. Approval tokens and the account ID blurred |
+| Dashboard link | Safe to share: data.json holds no account ID, ARN or resource ID (checked 2026-12-02 on docs/evidence/data-20261130T112519Z.json) |
+| Distribution and timing | The IR's channels and purposive sampling, at least 30 responses. Sent in early January 2027 once ethics clears, open about three weeks, instead of W15 (8 to 14 Feb), which would leave one week before the 21 Feb submission |
+
+### 15.9 scripts/evaluate.py (Step 5.2, as built)
+
+A live-AWS script like scripts/iam_matrix.py, run with the operator's credentials, read-only. Four subcommands:
+
+| Subcommand | When | What it does |
+| --- | --- | --- |
+| capture --session NAME [--estate KEY] | End of each session, before teardown-scenarios.sh | Refuses if the home-region finops-scenarios stack is gone. Window start = the earlier of the estate's created_at and the scenario stacks' CreationTime; end = now. Saves the estate file, every state-table record for the estate's resources (one Scan; the table is small), records in the window for resources outside the estate, the remediation-audit/ records of estate resources in the window, the anomalies/ records in the window (the D9 sample marked), and the deployed ModeDeployed, SafetyProfileDeployed and ProfileDeployed outputs, to docs/evidence/phase5/NAME/capture-<UTC time>.json |
+| optimizer --session NAME | Session 1, from hour 30 | Section 15.7 |
+| anomalies --session NAME | After Session 1, if the S9 anomaly arrives late | Re-reads anomalies/ from the session's window start to now, into anomalies-<UTC time>.json |
+| score | Step 5.6, and after any later file | No AWS calls. Newest capture per session folder, plus every anomalies file and the newest optimizer file. Writes docs/evidence/phase5/results.md (detection per session and pooled, pairs, outcomes by mode, time-to-remediation, recovery, snapshot IDs, anomalies, Compute Optimizer agreement, records outside the estate) and results-pairs.csv |
+
+The script imports finops_common from layers/common with bytecode turned off (open issue 27), so it uses the same price formulas and constants as the framework. The ground truth is validated when it is loaded: unknown labels, waste types or action codes, a negative row that expects anything but none, a malformed check or a positive pair listed twice stop the script.
+
+Tests: tests/test_evaluate.py, 39 cases. They cover: the ground truth holding exactly the plan's pairs, negatives and outcome rows; its expectations following the mode table (Section 8); every live label being one estate.py produces from scenarios/template.yaml; bad rows refused; action codes from audit trails; a full APPROVAL session scoring 11 TP, 0 FP, 0 FN with every outcome as expected; a false positive and a missed pair; EXCLUDED as a detection that must stay untouched; a failed attribute check; a DRY_RUN session with S9 (alerts only, recovery 0, the anomaly counted and the sample left out); recovery parts adding up to the total; a remediation outside the window not counted; the time stages for approved, automatic and S4e actions; S5 needing one run; S4e needing its stop cycle; Compute Optimizer agreement and its absence; capture with moto (estate records, outside records, window filter, anomalies, refusal after teardown); the optimizer capture; and score writing both files. 572 tests in total.
