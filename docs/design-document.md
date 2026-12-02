@@ -373,6 +373,8 @@ Cost Anomaly Detection also publishes "Anomaly Detected" events to Amazon EventB
 | D7 | finops-resource-state adds sort key waste_type to the plan's partition key resource_arn. Without it, two waste types on one resource (S1, S4) collide under attribute_not_exists and the second finding is lost, though Phase 5 scores them separately. finops-approvals gains a waste_type attribute so the remediator can rebuild the key | Accepted 2026-11-23 |
 | D8 | Under Profile=TEST, approval links expire after 1 hour instead of the plan's 72 hours. STANDARD keeps 72 hours. With 72 hours, the M3 check "an approval link that times out returns the record to DETECTED" could not finish in one session, and editing the expiry by hand would be weaker evidence. The value sits in settings.py beside the other TEST values; no template parameter is added | Accepted 2026-11-25 (TEST only) |
 | D9 | The M3 check "an anomaly from the monitor reaches the alert email in normalised form and lands under anomalies/" is run with a sample message (scenarios/anomaly-sample.json, AWS's documented format) published to finops-anomaly-raw, not with an anomaly raised by the monitor. Spend in this account (about $0.04 a month) stays far below the subscription's $1 threshold, and AWS documents no way to make Cost Anomaly Detection send a test alert. The sample proves the path from the topic onward; the leg from the monitor to the topic rests on the M1 check (subscriber CONFIRMED). The sample is marked anomalyId finops-test-* and subscriptionName finops-m3-sample. A real anomaly is still tested in Phase 5 (S9), and any real anomaly before then also counts | Accepted 2026-11-28 |
+| D10 | The plan's cost basis (decision 8: spend kept under the USD 100 sign-up credit) no longer holds. The Free Tier credit (ID 10070388781) expired on 2026-11-09 with USD 99.23 unused, because creating the AWS Organization for IAM Identity Center (D1) ends Free Tier credits at once, and the account can't earn more. AWS Support confirmed the cause and declined to reinstate it (case 179621297600323, 2026-12-03). The November 2026 bill was USD 0.00 (the credit covered USD 0.77 of use); every charge from December 2026 is billed. The build is unchanged: the budget has excluded credits since Phase 1, so its alerts already track real spend. Spend from 2026-12-01 to the 16 Dec submission (D11) is estimated at about USD 10 (Phase 5 scenario sessions about 8, framework running cost about 2), plus about USD 1.5 to 2 a month on STANDARD for as long as the framework is kept running after submission | Accepted 2026-12-03 |
+| D11 | The final submission is 16 Dec 2026 (user, 2026-12-03), not 21 Feb 2027 as Plan 6.0_Final's schedule and M5 exit check say. Phase 5 is compressed into 3 to 14 Dec, with 15 Dec kept spare. Nothing in the build changes. What moves (Section 15): the final deployment (Profile STANDARD) follows Session 3 on 7 Dec instead of coming before January; the framework's running cost is measured on STANDARD over 8 to 12 Dec instead of January 2027 (Sections 15.6 and 15.10); the survey runs 7 to 8 Dec instead of W15; the Amazon Quick trial runs 8 to 12 Dec | Accepted 2026-12-03 |
 
 ---
 
@@ -874,23 +876,23 @@ Phase 4 carries in: open issues 6, 11, 18 (digest wording, tidied in Step 4.3), 
 
 ## 15. Phase 5: evaluation (design approved 2026-12-02)
 
-Phase 5 runs the plan's scenario set and scores the framework against a ground truth written down before the first session (M5 bullet 1). This section fixes everything the plan leaves open before any session runs: the session plan, the ground truth and how it is scored, the definition of each measured result, the Compute Optimizer agreement test and the evaluation survey. Fixing the scoring rules now means no result can be scored by a rule chosen after it was seen. All seven decisions were approved as recommended on 2026-12-02. None changes the plan, so there is no new deviation. Phase 5 starts on 2026-12-02, about nine weeks before the plan's W14 (1 Feb 2027), because Phases 2 to 4 finished early. That is a change of schedule only.
+Phase 5 runs the plan's scenario set and scores the framework against a ground truth written down before the first session (M5 bullet 1). This section fixes everything the plan leaves open before any session runs: the session plan, the ground truth and how it is scored, the definition of each measured result, the Compute Optimizer agreement test and the evaluation survey. Fixing the scoring rules now means no result can be scored by a rule chosen after it was seen. All seven decisions were approved as recommended on 2026-12-02. None changes the plan, so there is no new deviation. Phase 5 starts on 2026-12-02. The final submission is 16 Dec 2026 (D11), so Phase 5 runs from 3 to 14 Dec, with 15 Dec kept spare.
 
 ### 15.1 Build order
 
-| Step | Content | M5 exit bullet |
-| --- | --- | --- |
-| 5.1 | This design | |
-| 5.2 | scenarios/ground-truth.csv, scripts/evaluate.py, tests/test_evaluate.py, this section. Committed before Session 1's first CreateStack | 1 |
-| 5.3 | Session 1: DRY_RUN, the Compute Optimizer long run and S9 | 2, 3 |
-| 5.4 | Session 2: APPROVAL, demo video recorded | 3 |
-| 5.5 | Session 3: ACTIVE | 3 |
-| 5.6 | Scoring: results tables, snapshot IDs, screenshots; teardown check and the account back to framework-only spend | 4, 5 |
-| 5.7 | Step 4.8 Amazon Quick (closes M4 bullet 8) | |
-| 5.8 | Final deployment, open issue 20 (Profile STANDARD, RdsEscalateAfterStops 3, Mode decided then), before 1 Jan 2027 | |
-| 5.9 | Evaluation survey: questionnaire, ethics form, pilot, distribution, analysis | |
-| 5.10 | Framework running cost for December 2026 and January 2027 | |
-| 5.11 | M5 sign-off and final report | 6 |
+| Step | When (MYT) | Content | M5 exit bullet |
+| --- | --- | --- | --- |
+| 5.1 | 2 Dec | This design | |
+| 5.2 | 2 Dec | scenarios/ground-truth.csv, scripts/evaluate.py, tests/test_evaluate.py, this section. Committed before Session 1's first CreateStack | 1 |
+| 5.3 | 3 to 5 Dec | Session 1: DRY_RUN, the Compute Optimizer long run and S9 (deployed after the 11:15 run on 3 Dec, capped at 56 h) | 2, 3 |
+| 5.4 | 6 Dec | Session 2: APPROVAL, demo video recorded | 3 |
+| 5.5 | 7 Dec | Session 3: ACTIVE | 3 |
+| 5.6 | 8 Dec | Scoring: results tables, snapshot IDs, screenshots; teardown check and the account back to framework-only spend | 4, 5 |
+| 5.7 | 8 to 12 Dec | Step 4.8 Amazon Quick (closes M4 bullet 8), cancelled by 12 Dec | |
+| 5.8 | 7 Dec, after Session 3 | Final deployment, open issue 20 (Profile STANDARD, RdsEscalateAfterStops 3, Mode decided then) | |
+| 5.9 | 7 to 8 Dec | Evaluation survey: questionnaire and pilot ready by 6 Dec, sent 7 Dec, closed 8 Dec; analysis by 9 Dec | |
+| 5.10 | 13 Dec | Framework running cost (STANDARD, 8 to 12 Dec) and the cost-benefit figure (Section 15.10) | |
+| 5.11 | 9 to 14 Dec | M5 sign-off and final report; 15 Dec spare; submission 16 Dec | 6 |
 
 The M5 bullet 1 evidence is the commit time of scenarios/ground-truth.csv against the CloudTrail CreateStack time of Session 1's finops-scenarios stack. results.md also prints the file's SHA-256, so the scored file can be matched to the committed one.
 
@@ -949,7 +951,7 @@ The dashboard's "not removed" figure (reporter, Section 14.5) sums every open re
 
 ### 15.6 Framework running cost (decision 5)
 
-The plan's measure is Cost Explorer filtered by Project=finops-framework. Some framework charges may have no resource tag in billing (Config items and Cost Explorer API requests are likely), so the filter alone could understate the cost. Step 5.10 groups by the Project tag for each month and reports three lines: finops-framework (the plan's figure), finops-scenarios, and the untagged spend by service. The untagged spend from services the framework uses is reported as the upper bound. Two months: December 2026 (Profile TEST, hourly runs) and January 2027 (STANDARD, daily), which is why the final deployment (Step 5.8) comes before 1 January. Cost Explorer filters exclude credits (RECORD_TYPE Usage), as the reporter does.
+The plan's measure is Cost Explorer filtered by Project=finops-framework. Some framework charges may have no resource tag in billing (Config items and Cost Explorer API requests are likely), so the filter alone could understate the cost. Step 5.10 groups by the Project tag for each period and reports three lines: finops-framework (the plan's figure), finops-scenarios, and the untagged spend by service. The untagged spend from services the framework uses is reported as the upper bound. Two periods, in UTC days as Cost Explorer reports them: 1 to 7 Dec 2026 (Profile TEST, hourly runs, scenario sessions running) and 8 to 12 Dec 2026 (STANDARD, daily runs, framework only, after the final deployment on 7 Dec). The second is read on 13 Dec, once Cost Explorer has the 12th (its data lags by up to a day). A monthly figure is the period's average daily cost x 365 / 12. Five days is short (D11): charges billed pro rata, such as the two secrets, average correctly, and the weekly reporter's single Cost Explorer call (USD 0.01) falls outside the window, but the result is a monthly figure estimated from measured days, and the report says so. Cost Explorer filters exclude credits (RECORD_TYPE Usage), as the reporter does.
 
 ### 15.7 Compute Optimizer agreement (decision 6)
 
@@ -963,10 +965,10 @@ Section 1.5.1.6 of the IR is kept (confirmed required by the user, 2026-12-02). 
 | --- | --- |
 | Questionnaire | Same shape as the IR survey: consent on the first screen; Section A role group (the IR's four groups) and demographics for the appendix; Section B the 10 standard SUS items; Section C six to eight five-point Likert items on relevance, tied to R1, R2, R3, R6, R10, R11 and R13; two open questions. At most 10 minutes. Piloted with two or three people from the target groups |
 | What respondents rate | A demo video and the live dashboard. They do not use the approval flow themselves, and the report says so as a limitation of the SUS score |
-| Ethics | The APU guideline requires the questions to be verified by the supervisor through the ethics form. Before anything is sent, the supervisor confirms whether the IR's fast-track approval covers a second survey or a new form is needed |
+| Ethics | The APU guideline requires the questions to be verified by the supervisor through the ethics form. The IR's fast-track ethics approval covers this survey (user, 2026-12-02), so that form stays the one in Appendix B |
 | Demo video | At most 5 minutes, recorded in Session 2: one-command deploy (shortened), the digest by email and Slack, an approval request, the confirmation page and Approve, the audit record, the dashboard. Approval tokens and the account ID blurred |
 | Dashboard link | Safe to share: data.json holds no account ID, ARN or resource ID (checked 2026-12-02 on docs/evidence/data-20261130T112519Z.json) |
-| Distribution and timing | The IR's channels and purposive sampling, at least 30 responses. Sent in early January 2027 once ethics clears, open about three weeks, instead of W15 (8 to 14 Feb), which would leave one week before the 21 Feb submission |
+| Distribution and timing | The IR's channels and purposive sampling, at least 30 responses. Only people in the IR's four target groups count, as the APU guideline and the IR's sampling rule require. Questionnaire and pilot ready by 6 Dec, sent with the video and dashboard link on 7 Dec, closed on 8 Dec (D11) |
 
 ### 15.9 scripts/evaluate.py (Step 5.2, as built)
 
@@ -982,3 +984,27 @@ A live-AWS script like scripts/iam_matrix.py, run with the operator's credential
 The script imports finops_common from layers/common with bytecode turned off (open issue 27), so it uses the same price formulas and constants as the framework. The ground truth is validated when it is loaded: unknown labels, waste types or action codes, a negative row that expects anything but none, a malformed check or a positive pair listed twice stop the script.
 
 Tests: tests/test_evaluate.py, 39 cases. They cover: the ground truth holding exactly the plan's pairs, negatives and outcome rows; its expectations following the mode table (Section 8); every live label being one estate.py produces from scenarios/template.yaml; bad rows refused; action codes from audit trails; a full APPROVAL session scoring 11 TP, 0 FP, 0 FN with every outcome as expected; a false positive and a missed pair; EXCLUDED as a detection that must stay untouched; a failed attribute check; a DRY_RUN session with S9 (alerts only, recovery 0, the anomaly counted and the sample left out); recovery parts adding up to the total; a remediation outside the window not counted; the time stages for approved, automatic and S4e actions; S5 needing one run; S4e needing its stop cycle; Compute Optimizer agreement and its absence; capture with moto (estate records, outside records, window filter, anomalies, refusal after teardown); the optimizer capture; and score writing both files. 572 tests in total.
+
+### 15.10 Cost-benefit (added 2026-12-03, before Session 1)
+
+The IR's SME group named tooling cost as the main barrier to adoption (B2, 6 of 8), and every SME wanted double-digit savings shown before deploying anything (B3, R13). This section sets the framework's running cost against the waste it removes, so one figure answers both. It combines two measures the plan already has, R12 (Section 15.6) and R13 (Section 15.5), so nothing new is measured, and like every other rule here it is fixed before Session 1 runs. The Free Tier credit has expired (D10), so every cost in it is real billed spend.
+
+| Input | Definition |
+| --- | --- |
+| C, running cost per month | 8 to 12 Dec 2026 (Profile STANDARD, daily runs, framework only), from Step 5.10: the average daily cost x 365 / 12, as a range: low = Project=finops-framework; high = low plus the untagged spend of services the framework uses (Section 15.6). 1 to 7 Dec (TEST, hourly) is reported beside it but not used for C, because TEST runs the scanners and remediator 24 times as often and the scenario sessions overlap it |
+| W, waste removed per month | removed_usd of Session 3 (ACTIVE), from evaluate.py score (Section 15.5). Session 2 (APPROVAL) is reported beside it |
+| U, one idle instance | S1's stop saving: an idle t3.micro in ap-southeast-1, USD 9.636 a month from the static price table (Section 10) |
+
+Results: W / C at both ends of the C range, and U / C, the number of times one idle t3.micro removed a month covers the framework's running cost. The report states it as a break-even: the framework costs between USD C-low and C-high a month to run; in the ACTIVE session it removed waste worth USD W a month, W / C times its own cost; and removing a single idle t3.micro a month covers that cost U / C times.
+
+Left out of C:
+
+- The scenario estate (Project=finops-scenarios). It is waste created on purpose for the evaluation and is reported separately as evaluation cost.
+- One-off costs of building and evaluating the framework (Phases 1 to 5, the Amazon Quick trial).
+
+Caveats stated next to the figure:
+
+- W is a monthly run-rate from the price table. The scenario resources lived for hours, so the dollars actually saved during a session are cents.
+- The estate is mostly waste by design, so W is far higher than a real account would show (the same reason the recovery rate is inflated, Section 15.5). The claim is a break-even point, that the framework pays for itself once it removes about C / U idle instances' worth of waste a month, not a promised saving for any other account.
+- C comes from five days of STANDARD running (D11), not a full month.
+- C is for one small account. Config's charge grows with configuration changes, and the scanners' and remediator's API calls grow with regions and resources; the two secrets are a fixed USD 0.80 a month. A larger account would cost more to watch and would also hold more waste.
