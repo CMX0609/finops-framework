@@ -46,7 +46,7 @@ fail_on_empty_changeset = false
 # foundation deployed with EnableSlack=true first (deploy.sh does that order).
 # Phase 5 (design document 15.2): Mode changes per scenario session: DRY_RUN for
 # Session 1 (Step 5.3), APPROVAL for Session 2, ACTIVE for Session 3.
-parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"true\" Profile=\"TEST\" ScanRegions=\"ALL\" Mode=\"DRY_RUN\" RdsEscalateAfterStops=\"1\""
+parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"true\" Profile=\"TEST\" ScanRegions=\"ALL\" Mode=\"APPROVAL\" RdsEscalateAfterStops=\"1\""
 tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""
 
 # ---------------------------------------------------------------
