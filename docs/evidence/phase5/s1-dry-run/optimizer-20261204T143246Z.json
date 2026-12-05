@@ -1,0 +1,52 @@
+{
+ "captured_at": "2026-12-04T14:32:46Z",
+ "errors": [],
+ "estate_key": "costs/estate/estate-20261203T022345Z.json",
+ "raw": {
+  "idle": {
+   "errors": [],
+   "idleRecommendations": []
+  },
+  "rightsizing": {
+   "errors": [
+    {
+     "code": "INSUFFICIENT_DATA",
+     "identifier": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-051e381f8acd2619d",
+     "message": "Recommendations for this resource are not ready yet. Please try again later."
+    },
+    {
+     "code": "INSUFFICIENT_DATA",
+     "identifier": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-0c466df08c6e02d5f",
+     "message": "Recommendations for this resource are not ready yet. Please try again later."
+    }
+   ],
+   "instanceRecommendations": []
+  }
+ },
+ "schema_version": 1,
+ "session": "s1-dry-run",
+ "summary": {
+  "S1": {
+   "arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-051e381f8acd2619d",
+   "current_type": null,
+   "finding": null,
+   "finding_reasons": [],
+   "idle_finding": null,
+   "last_refresh": null,
+   "lookback_days": null,
+   "options": [],
+   "rightsizing_idle": null
+  },
+  "S1n": {
+   "arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-0c466df08c6e02d5f",
+   "current_type": null,
+   "finding": null,
+   "finding_reasons": [],
+   "idle_finding": null,
+   "last_refresh": null,
+   "lookback_days": null,
+   "options": [],
+   "rightsizing_idle": null
+  }
+ }
+}

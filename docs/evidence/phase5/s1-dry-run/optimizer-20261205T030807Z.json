@@ -1,0 +1,450 @@
+{
+ "captured_at": "2026-12-05T03:08:07Z",
+ "errors": [],
+ "estate_key": "costs/estate/estate-20261203T022345Z.json",
+ "raw": {
+  "idle": {
+   "errors": [],
+   "idleRecommendations": [
+    {
+     "accountId": "048792022733",
+     "finding": "Idle",
+     "findingDescription": "This EC2 instance is idle due to low CPU usage and minimal network activity.",
+     "lastRefreshTimestamp": "2026-12-05 08:00:00+08:00",
+     "lookBackPeriodInDays": 14.0,
+     "resourceArn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-051e381f8acd2619d",
+     "resourceId": "i-051e381f8acd2619d",
+     "resourceType": "EC2Instance",
+     "tags": [
+      {
+       "key": "Project",
+       "value": "finops-scenarios"
+      },
+      {
+       "key": "aws:cloudformation:stack-name",
+       "value": "finops-scenarios"
+      },
+      {
+       "key": "aws:cloudformation:stack-id",
+       "value": "arn:aws:cloudformation:ap-southeast-1:048792022733:stack/finops-scenarios/bc0849a0-eebf-11f1-bbcd-06ffeda9d275"
+      },
+      {
+       "key": "finops-scenario",
+       "value": "S1"
+      },
+      {
+       "key": "finops-test",
+       "value": "true"
+      },
+      {
+       "key": "aws:cloudformation:logical-id",
+       "value": "S1Instance"
+      },
+      {
+       "key": "Name",
+       "value": "finops-scenario-S1"
+      }
+     ],
+     "utilizationMetrics": [
+      {
+       "name": "CPU",
+       "statistic": "Maximum",
+       "value": 0.6655684786768499
+      },
+      {
+       "name": "NetworkInBytesPerSecond",
+       "statistic": "Maximum",
+       "value": 0.0
+      },
+      {
+       "name": "NetworkOutBytesPerSecond",
+       "statistic": "Maximum",
+       "value": 82.2
+      }
+     ]
+    }
+   ]
+  },
+  "rightsizing": {
+   "errors": [],
+   "instanceRecommendations": [
+    {
+     "accountId": "048792022733",
+     "currentInstanceType": "t3.micro",
+     "effectiveRecommendationPreferences": {
+      "cpuVendorArchitectures": [
+       "CURRENT"
+      ],
+      "enhancedInfrastructureMetrics": "Inactive",
+      "externalMetricsPreference": {
+       "source": ""
+      },
+      "inferredWorkloadTypes": "Active",
+      "lookBackPeriod": "DAYS_14",
+      "preferredResources": [
+       {
+        "includeList": [
+         "*"
+        ],
+        "name": "Ec2InstanceTypes"
+       }
+      ],
+      "savingsEstimationMode": {
+       "source": "PublicPricing"
+      },
+      "utilizationPreferences": [
+       {
+        "metricName": "CpuUtilization",
+        "metricParameters": {
+         "headroom": "PERCENT_20",
+         "threshold": "P99_5"
+        }
+       },
+       {
+        "metricName": "MemoryUtilization",
+        "metricParameters": {
+         "headroom": "PERCENT_20"
+        }
+       }
+      ]
+     },
+     "externalMetricStatus": {
+      "statusCode": "NO_EXTERNAL_METRIC_SET",
+      "statusReason": "You haven't configured an external metrics provider in Compute Optimizer."
+     },
+     "finding": "OPTIMIZED",
+     "findingReasonCodes": [],
+     "inferredWorkloadTypes": [],
+     "instanceArn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-051e381f8acd2619d",
+     "instanceName": "finops-scenario-S1",
+     "instanceState": "running",
+     "lastRefreshTimestamp": "2026-12-05 08:00:00+08:00",
+     "lookBackPeriodInDays": 14.0,
+     "recommendationOptions": [
+      {
+       "instanceType": "t3.micro",
+       "migrationEffort": "VeryLow",
+       "performanceRisk": 1.0,
+       "platformDifferences": [],
+       "projectedUtilizationMetrics": [
+        {
+         "name": "CPU",
+         "statistic": "MAXIMUM",
+         "value": 0.6655684786768499
+        }
+       ],
+       "rank": 1,
+       "savingsOpportunity": {
+        "estimatedMonthlySavings": {
+         "currency": "USD",
+         "value": 0.0
+        },
+        "savingsOpportunityPercentage": 0.0
+       },
+       "savingsOpportunityAfterDiscounts": {
+        "estimatedMonthlySavings": {
+         "currency": "USD",
+         "value": 0.0
+        },
+        "savingsOpportunityPercentage": 0.0
+       }
+      }
+     ],
+     "recommendationSources": [
+      {
+       "recommendationSourceArn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-051e381f8acd2619d",
+       "recommendationSourceType": "Ec2Instance"
+      }
+     ],
+     "tags": [
+      {
+       "key": "Project",
+       "value": "finops-scenarios"
+      },
+      {
+       "key": "aws:cloudformation:stack-name",
+       "value": "finops-scenarios"
+      },
+      {
+       "key": "aws:cloudformation:stack-id",
+       "value": "arn:aws:cloudformation:ap-southeast-1:048792022733:stack/finops-scenarios/bc0849a0-eebf-11f1-bbcd-06ffeda9d275"
+      },
+      {
+       "key": "finops-scenario",
+       "value": "S1"
+      },
+      {
+       "key": "finops-test",
+       "value": "true"
+      },
+      {
+       "key": "aws:cloudformation:logical-id",
+       "value": "S1Instance"
+      },
+      {
+       "key": "Name",
+       "value": "finops-scenario-S1"
+      }
+     ],
+     "utilizationMetrics": [
+      {
+       "name": "CPU",
+       "statistic": "MAXIMUM",
+       "value": 0.6655684786768499
+      },
+      {
+       "name": "EBS_READ_OPS_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 0.21666666666666667
+      },
+      {
+       "name": "EBS_WRITE_OPS_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 1.8333333333333333
+      },
+      {
+       "name": "EBS_READ_BYTES_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 8138.020833333334
+      },
+      {
+       "name": "EBS_WRITE_BYTES_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 147656.25
+      },
+      {
+       "name": "NETWORK_IN_BYTES_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 0.0
+      },
+      {
+       "name": "NETWORK_OUT_BYTES_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 82.2
+      },
+      {
+       "name": "NETWORK_PACKETS_IN_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 0.0
+      },
+      {
+       "name": "NETWORK_PACKETS_OUT_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 1.1
+      },
+      {
+       "name": "NETWORK_THROUGHPUT_DAILY_BYTE",
+       "statistic": "MAXIMUM",
+       "value": 312950.0
+      }
+     ]
+    },
+    {
+     "accountId": "048792022733",
+     "currentInstanceType": "t3.micro",
+     "effectiveRecommendationPreferences": {
+      "cpuVendorArchitectures": [
+       "CURRENT"
+      ],
+      "enhancedInfrastructureMetrics": "Inactive",
+      "externalMetricsPreference": {
+       "source": ""
+      },
+      "inferredWorkloadTypes": "Active",
+      "lookBackPeriod": "DAYS_14",
+      "preferredResources": [
+       {
+        "includeList": [
+         "*"
+        ],
+        "name": "Ec2InstanceTypes"
+       }
+      ],
+      "savingsEstimationMode": {
+       "source": "PublicPricing"
+      },
+      "utilizationPreferences": [
+       {
+        "metricName": "CpuUtilization",
+        "metricParameters": {
+         "headroom": "PERCENT_20",
+         "threshold": "P99_5"
+        }
+       },
+       {
+        "metricName": "MemoryUtilization",
+        "metricParameters": {
+         "headroom": "PERCENT_20"
+        }
+       }
+      ]
+     },
+     "externalMetricStatus": {
+      "statusCode": "NO_EXTERNAL_METRIC_SET",
+      "statusReason": "You haven't configured an external metrics provider in Compute Optimizer."
+     },
+     "finding": "OPTIMIZED",
+     "findingReasonCodes": [],
+     "inferredWorkloadTypes": [],
+     "instanceArn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-0c466df08c6e02d5f",
+     "instanceName": "finops-scenario-S1n",
+     "instanceState": "running",
+     "lastRefreshTimestamp": "2026-12-05 08:00:00+08:00",
+     "lookBackPeriodInDays": 14.0,
+     "recommendationOptions": [
+      {
+       "instanceType": "t3.micro",
+       "migrationEffort": "VeryLow",
+       "performanceRisk": 1.0,
+       "platformDifferences": [],
+       "projectedUtilizationMetrics": [
+        {
+         "name": "CPU",
+         "statistic": "MAXIMUM",
+         "value": 9.76241470339194
+        }
+       ],
+       "rank": 1,
+       "savingsOpportunity": {
+        "estimatedMonthlySavings": {
+         "currency": "USD",
+         "value": 0.0
+        },
+        "savingsOpportunityPercentage": 0.0
+       },
+       "savingsOpportunityAfterDiscounts": {
+        "estimatedMonthlySavings": {
+         "currency": "USD",
+         "value": 0.0
+        },
+        "savingsOpportunityPercentage": 0.0
+       }
+      }
+     ],
+     "recommendationSources": [
+      {
+       "recommendationSourceArn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-0c466df08c6e02d5f",
+       "recommendationSourceType": "Ec2Instance"
+      }
+     ],
+     "tags": [
+      {
+       "key": "Project",
+       "value": "finops-scenarios"
+      },
+      {
+       "key": "aws:cloudformation:stack-name",
+       "value": "finops-scenarios"
+      },
+      {
+       "key": "CostCenter",
+       "value": "finops-scenarios"
+      },
+      {
+       "key": "aws:cloudformation:stack-id",
+       "value": "arn:aws:cloudformation:ap-southeast-1:048792022733:stack/finops-scenarios/bc0849a0-eebf-11f1-bbcd-06ffeda9d275"
+      },
+      {
+       "key": "finops-scenario",
+       "value": "S1n"
+      },
+      {
+       "key": "finops-test",
+       "value": "true"
+      },
+      {
+       "key": "aws:cloudformation:logical-id",
+       "value": "S1nInstance"
+      },
+      {
+       "key": "Name",
+       "value": "finops-scenario-S1n"
+      }
+     ],
+     "utilizationMetrics": [
+      {
+       "name": "CPU",
+       "statistic": "MAXIMUM",
+       "value": 9.76241470339194
+      },
+      {
+       "name": "EBS_READ_OPS_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 0.21666666666666667
+      },
+      {
+       "name": "EBS_WRITE_OPS_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 1.3833333333333333
+      },
+      {
+       "name": "EBS_READ_BYTES_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 8138.020833333334
+      },
+      {
+       "name": "EBS_WRITE_BYTES_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 121614.58333333333
+      },
+      {
+       "name": "NETWORK_IN_BYTES_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 0.0
+      },
+      {
+       "name": "NETWORK_OUT_BYTES_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 64.13333333333334
+      },
+      {
+       "name": "NETWORK_PACKETS_IN_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 0.0
+      },
+      {
+       "name": "NETWORK_PACKETS_OUT_PER_SECOND",
+       "statistic": "MAXIMUM",
+       "value": 0.8666666666666667
+      },
+      {
+       "name": "NETWORK_THROUGHPUT_DAILY_BYTE",
+       "statistic": "MAXIMUM",
+       "value": 277590.0
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "schema_version": 1,
+ "session": "s1-dry-run",
+ "summary": {
+  "S1": {
+   "arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-051e381f8acd2619d",
+   "current_type": "t3.micro",
+   "finding": "OPTIMIZED",
+   "finding_reasons": [],
+   "idle_finding": "Idle",
+   "last_refresh": "2026-12-05 08:00:00+08:00",
+   "lookback_days": 14.0,
+   "options": [
+    "t3.micro"
+   ],
+   "rightsizing_idle": null
+  },
+  "S1n": {
+   "arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-0c466df08c6e02d5f",
+   "current_type": "t3.micro",
+   "finding": "OPTIMIZED",
+   "finding_reasons": [],
+   "idle_finding": null,
+   "last_refresh": "2026-12-05 08:00:00+08:00",
+   "lookback_days": 14.0,
+   "options": [
+    "t3.micro"
+   ],
+   "rightsizing_idle": null
+  }
+ }
+}

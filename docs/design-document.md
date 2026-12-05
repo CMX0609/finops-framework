@@ -884,7 +884,7 @@ Phase 5 runs the plan's scenario set and scores the framework against a ground t
 | --- | --- | --- | --- |
 | 5.1 | 2 Dec | This design | |
 | 5.2 | 2 Dec | scenarios/ground-truth.csv, scripts/evaluate.py, tests/test_evaluate.py, this section. Committed before Session 1's first CreateStack | 1 |
-| 5.3 | 3 to 5 Dec | Session 1: DRY_RUN, the Compute Optimizer long run and S9 (deployed after the 11:15 run on 3 Dec, capped at 56 h) | 2, 3 |
+| 5.3 | 3 to 5 Dec | Session 1: DRY_RUN, the Compute Optimizer long run and S9 (scenario stack created 10:17:48 MYT on 3 Dec, after the 10:15 run; capped at 56 h; ended 5 Dec) | 2, 3 |
 | 5.4 | 6 Dec | Session 2: APPROVAL, demo video recorded | 3 |
 | 5.5 | 7 Dec | Session 3: ACTIVE | 3 |
 | 5.6 | 8 Dec | Scoring: results tables, snapshot IDs, screenshots; teardown check and the account back to framework-only spend | 4, 5 |
@@ -984,6 +984,8 @@ A live-AWS script like scripts/iam_matrix.py, run with the operator's credential
 The script imports finops_common from layers/common with bytecode turned off (open issue 27), so it uses the same price formulas and constants as the framework. The ground truth is validated when it is loaded: unknown labels, waste types or action codes, a negative row that expects anything but none, a malformed check or a positive pair listed twice stop the script.
 
 Tests: tests/test_evaluate.py, 39 cases. They cover: the ground truth holding exactly the plan's pairs, negatives and outcome rows; its expectations following the mode table (Section 8); every live label being one estate.py produces from scenarios/template.yaml; bad rows refused; action codes from audit trails; a full APPROVAL session scoring 11 TP, 0 FP, 0 FN with every outcome as expected; a false positive and a missed pair; EXCLUDED as a detection that must stay untouched; a failed attribute check; a DRY_RUN session with S9 (alerts only, recovery 0, the anomaly counted and the sample left out); recovery parts adding up to the total; a remediation outside the window not counted; the time stages for approved, automatic and S4e actions; S5 needing one run; S4e needing its stop cycle; Compute Optimizer agreement and its absence; capture with moto (estate records, outside records, window filter, anomalies, refusal after teardown); the optimizer capture; and score writing both files. 572 tests in total.
+
+Change 2026-12-05, after Session 1 and before any scoring: the = and != checks ignore case, and so does the idle test in the Compute Optimizer agreement. The live API returned the rightsizing finding as OPTIMIZED although its SDK model lists Optimized, so a case-sensitive != would have let an UNDERPROVISIONED finding pass "co_finding!=Underprovisioned". The agreement rule in the ground truth is unchanged, and Session 1's verdict is the same either way (OPTIMIZED is not Underprovisioned). Captures also cut approval_token to its first 6 characters, as the remediator's logs do, so no whole token reaches Git (a token alone cannot approve anything, but a capture is committed). 11 new test cases: 50 in tests/test_evaluate.py, 583 in total.
 
 ### 15.10 Cost-benefit (added 2026-12-03, before Session 1)
 

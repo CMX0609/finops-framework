@@ -302,6 +302,15 @@ def scan_table(table):
         kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
 
 
+def redact(item):
+    """A state record without a usable approval token: kept to its first 6
+    characters, as the remediator's logs do (token alone can't approve anything,
+    but a capture is committed to Git)."""
+    if item.get("approval_token"):
+        item = {**item, "approval_token": str(item["approval_token"])[:6] + "..."}
+    return item
+
+
 def estate_ids(estate):
     """resource id -> scenario label. RDS storage rows share the instance id and are skipped."""
     out = {}
@@ -364,6 +373,7 @@ def capture(session_name, aws, now, estate_key=None, out=print):
 
     records, outside = [], []
     for item in scan_table(aws.resource("dynamodb").Table(names["StateTableName"])):
+        item = redact(item)
         rid = resource_id(item["resource_arn"])
         if rid in ids:
             records.append({**item, "scenario": ids[rid]})
@@ -524,7 +534,12 @@ def codes_from_audits(audits):
 
 
 def check_value(record, key, op, value):
-    """One attribute check against a state record. Returns (passed, observed)."""
+    """One attribute check against a state record. Returns (passed, observed).
+
+    = and != ignore case: Compute Optimizer returns OPTIMIZED although its SDK
+    model lists Optimized (seen 2026-12-05), so a case-sensitive != would let an
+    UNDERPROVISIONED finding pass the check "co_finding!=Underprovisioned".
+    """
     got = record.get(key) if record else None
     shown = "absent" if got is None else str(got).lower() if isinstance(got, bool) else str(got)
     if op == ">=":
@@ -533,8 +548,8 @@ def check_value(record, key, op, value):
         except (TypeError, ValueError):
             return False, shown
     if op == "!=":
-        return shown != value, shown
-    return shown == value, shown
+        return shown.lower() != value.lower(), shown
+    return shown.lower() == value.lower(), shown
 
 
 @dataclass
@@ -794,8 +809,8 @@ def score_session(name, capture, truth, extra_anomalies=(), optimizer=None):
                                 "idle": None, "agrees": None,
                                 "result": "no recommendation by the capture (recorded as absent)"})
             continue
-        idle = "Idle" if (summary.get("idle_finding") == "Idle"
-                          or str(summary.get("rightsizing_idle")) == "True") else "not idle"
+        idle = "Idle" if (str(summary.get("idle_finding")).lower() == "idle"
+                          or str(summary.get("rightsizing_idle")).lower() == "true") else "not idle"
         values = {"co_finding": summary["finding"], "co_idle": idle}
         agrees = all(check_value(values, k, op, v)[0] for k, op, v in t.checks)
         s.optimizer.append({"scenario": t.scenario, "framework": t.waste_type, "finding": summary["finding"],

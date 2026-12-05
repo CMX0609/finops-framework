@@ -278,6 +278,15 @@ def test_excluded_record_is_a_detection_and_must_stay_untouched(truth):
     assert not next(o for o in s.outcomes if o["scenario"] == "S7")["passed"]
 
 
+@pytest.mark.parametrize("got, op, value, passed", [
+    ("EXCLUDED", "=", "EXCLUDED", True), ("local-nvme", "=", "LOCAL-NVME", True),
+    ("UNDERPROVISIONED", "!=", "Underprovisioned", False), ("OPTIMIZED", "!=", "Underprovisioned", True),
+    (True, "=", "true", True), (False, "=", "true", False), (1, ">=", "1", True), (None, "=", "x", False),
+])
+def test_checks_ignore_case(got, op, value, passed):
+    assert ev.check_value({"k": got} if got is not None else {}, "k", op, value)[0] is passed
+
+
 def test_attribute_check_failure_is_reported(truth):
     records, audits = approval_session()
     for r in records:
@@ -416,6 +425,10 @@ def test_summarise_optimizer_reads_both_apis():
     ({"finding": "Underprovisioned"}, {"finding": "Optimized", "idle_finding": "Idle"}, {"S1": False, "S1n": False}),
     ({"finding": "Optimized"}, {"finding": "Overprovisioned", "rightsizing_idle": "True"}, {"S1": True, "S1n": False}),
     ({"finding": "Optimized"}, {"finding": None}, {"S1": True, "S1n": None}),
+    # the live API answers in capitals (2026-12-05): case must not change the verdict
+    ({"finding": "UNDERPROVISIONED"}, {"finding": "OPTIMIZED", "idle_finding": "IDLE"}, {"S1": False, "S1n": False}),
+    ({"finding": "OPTIMIZED"}, {"finding": "OPTIMIZED", "rightsizing_idle": "TRUE"}, {"S1": True, "S1n": False}),
+    ({"finding": "OPTIMIZED"}, {"finding": "OPTIMIZED", "idle_finding": None}, {"S1": True, "S1n": True}),
 ])
 def test_optimizer_agreement(truth, s1, s1n, expected):
     a = Trail().add("S1", "ec2-idle", 115, "alert-only").items
@@ -472,6 +485,9 @@ def test_capture_keeps_the_estate_records_audits_and_anomalies(buckets, state_ta
     monkeypatch.setattr(ev, "REPO", tmp_path)
     state_table.put_item(Item={**{k: v for k, v in rec("S2", "ebs-unattached").items() if k != "scenario"},
                                "est_daily_cost_usd": None})
+    state_table.put_item(Item={**{k: v for k, v in rec("S3", "eip-unassociated", c.PENDING_APPROVAL).items()
+                                  if k != "scenario"}, "est_daily_cost_usd": None,
+                               "approval_token": "abcdef0123456789abcdef0123456789"})
     state_table.put_item(Item={"resource_arn": "arn:aws:ec2:eu-west-1:1:volume/vol-stray", "waste_type": "ebs-unattached",
                                "status": "DETECTED", "first_seen": t(100)})
     state_table.put_item(Item={"resource_arn": "arn:aws:ec2:eu-west-1:1:volume/vol-old", "waste_type": "ebs-unattached",
@@ -491,7 +507,10 @@ def test_capture_keeps_the_estate_records_audits_and_anomalies(buckets, state_ta
     assert path == tmp_path / "s1-dry-run" / "capture-20261204T092000Z.json" and path.exists()
     assert data["window"] == {"start": ev.iso(T0 - dt.timedelta(minutes=15)), "end": ev.iso(now)}
     assert data["framework"]["ModeDeployed"] == "DRY_RUN"
-    assert [(r["scenario"], r["waste_type"]) for r in data["records"]] == [("S2", "ebs-unattached")]
+    assert [(r["scenario"], r["waste_type"]) for r in data["records"]] == [
+        ("S2", "ebs-unattached"), ("S3", "eip-unassociated")]
+    assert data["records"][1]["approval_token"] == "abcdef..."          # never the whole token
+    assert "abcdef0123456789" not in path.read_text(encoding="utf-8")
     assert [r["resource_arn"].rsplit("/", 1)[-1] for r in data["outside_estate"]] == ["vol-stray"]
     assert sorted(a["scenario"] for a in data["audits"]) == ["S2", "S3"]
     assert {a["record"]["anomaly_id"]: a["sample"] for a in data["anomalies"]} == {"a1": False, "s": True}
