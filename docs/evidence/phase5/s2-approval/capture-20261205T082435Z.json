@@ -1,0 +1,1602 @@
+{
+ "anomalies": [],
+ "audits": [
+  {
+   "action": "alert-only",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T051549Z-ce6b139d-d4d-000-vol-03e9729d833045246-ebs-unattached.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "unattached EBS volume: snapshot, then delete",
+   "planned_action": "snapshot-and-delete",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-03e9729d833045246",
+   "run_id": "ce6b139d-d4d",
+   "safety_profile": "LAB",
+   "scenario": "S2",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T05:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ebs-unattached"
+  },
+  {
+   "action": "alert-only",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T051549Z-ce6b139d-d4d-001-vol-0be937e26b43ec064-ebs-unattached.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "unattached EBS volume: snapshot, then delete",
+   "planned_action": "snapshot-and-delete",
+   "profile": "TEST",
+   "region": "us-east-1",
+   "resource_arn": "arn:aws:ec2:us-east-1:048792022733:volume/vol-0be937e26b43ec064",
+   "run_id": "ce6b139d-d4d",
+   "safety_profile": "LAB",
+   "scenario": "S6",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T05:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ebs-unattached"
+  },
+  {
+   "action": "alert-only",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "auto",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T051549Z-ce6b139d-d4d-002-i-09a56219a2f3e2230-untagged.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "missing CostCenter: tag CostCenter=unassigned",
+   "planned_action": "tag",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-09a56219a2f3e2230",
+   "run_id": "ce6b139d-d4d",
+   "safety_profile": "LAB",
+   "scenario": "S1",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T05:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "untagged"
+  },
+  {
+   "action": "alert-only",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "auto",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T051549Z-ce6b139d-d4d-003-vol-06799d30f19b7073c-untagged.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "missing CostCenter: tag CostCenter=unassigned",
+   "planned_action": "tag",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-06799d30f19b7073c",
+   "run_id": "ce6b139d-d4d",
+   "safety_profile": "LAB",
+   "scenario": "S1r",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T05:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "untagged"
+  },
+  {
+   "action": "alert-only",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "auto",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T051549Z-ce6b139d-d4d-004-finops-scenarios-s4database-wvl2wvm6ehxk-untagged.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "missing CostCenter: tag CostCenter=unassigned",
+   "planned_action": "tag",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:rds:ap-southeast-1:048792022733:db:finops-scenarios-s4database-wvl2wvm6ehxk",
+   "run_id": "ce6b139d-d4d",
+   "safety_profile": "LAB",
+   "scenario": "S4",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T05:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "untagged"
+  },
+  {
+   "action": "alert-only",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T051549Z-ce6b139d-d4d-005-eipalloc-09eb4e3040ba99af3-eip-unassociated.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "unassociated Elastic IP",
+   "planned_action": "release",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:elastic-ip/eipalloc-09eb4e3040ba99af3",
+   "run_id": "ce6b139d-d4d",
+   "safety_profile": "LAB",
+   "scenario": "S3",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T05:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "eip-unassociated"
+  },
+  {
+   "action": "alert-only",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "none",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T051549Z-ce6b139d-d4d-006-eipalloc-0ece413ef90840743-eip-unassociated.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "a Route 53 A record points at this address: never released",
+   "planned_action": "alert-only",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:elastic-ip/eipalloc-0ece413ef90840743",
+   "run_id": "ce6b139d-d4d",
+   "safety_profile": "LAB",
+   "scenario": "S3n",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T05:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "eip-unassociated"
+  },
+  {
+   "action": "tagged",
+   "actor": "finops-remediator",
+   "after": {
+    "resource": {
+     "tags_added": {
+      "CostCenter": "unassigned"
+     }
+    },
+    "status": "REMEDIATED"
+   },
+   "api_calls": [
+    {
+     "call": "ec2:CreateTags",
+     "request_id": "5baafda5-7fc3-43eb-8c71-309fc9a7f3ac"
+    }
+   ],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "auto",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T051549Z-ce6b139d-d4d-007-i-09a56219a2f3e2230-untagged.json",
+   "live_recheck": {
+    "reason": "CostCenter still missing",
+    "result": "MATCH"
+   },
+   "mode": "APPROVAL",
+   "note": "CostCenter=unassigned applied",
+   "planned_action": "tag",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-09a56219a2f3e2230",
+   "run_id": "ce6b139d-d4d",
+   "safety_profile": "LAB",
+   "scenario": "S1",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T05:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "untagged"
+  },
+  {
+   "action": "tagged",
+   "actor": "finops-remediator",
+   "after": {
+    "resource": {
+     "tags_added": {
+      "CostCenter": "unassigned"
+     }
+    },
+    "status": "REMEDIATED"
+   },
+   "api_calls": [
+    {
+     "call": "ec2:CreateTags",
+     "request_id": "68d34366-067f-466d-8d67-f572d5d16962"
+    }
+   ],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "auto",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T051549Z-ce6b139d-d4d-008-vol-06799d30f19b7073c-untagged.json",
+   "live_recheck": {
+    "reason": "CostCenter still missing",
+    "result": "MATCH"
+   },
+   "mode": "APPROVAL",
+   "note": "CostCenter=unassigned applied",
+   "planned_action": "tag",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-06799d30f19b7073c",
+   "run_id": "ce6b139d-d4d",
+   "safety_profile": "LAB",
+   "scenario": "S1r",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T05:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "untagged"
+  },
+  {
+   "action": "tagged",
+   "actor": "finops-remediator",
+   "after": {
+    "resource": {
+     "tags_added": {
+      "CostCenter": "unassigned"
+     }
+    },
+    "status": "REMEDIATED"
+   },
+   "api_calls": [
+    {
+     "call": "rds:AddTagsToResource",
+     "request_id": "e7b39aac-ac6a-46b4-a38b-bebf1936e95e"
+    }
+   ],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "auto",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T051549Z-ce6b139d-d4d-009-finops-scenarios-s4database-wvl2wvm6ehxk-untagged.json",
+   "live_recheck": {
+    "reason": "CostCenter still missing",
+    "result": "MATCH"
+   },
+   "mode": "APPROVAL",
+   "note": "CostCenter=unassigned applied",
+   "planned_action": "tag",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:rds:ap-southeast-1:048792022733:db:finops-scenarios-s4database-wvl2wvm6ehxk",
+   "run_id": "ce6b139d-d4d",
+   "safety_profile": "LAB",
+   "scenario": "S4",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T05:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "untagged"
+  },
+  {
+   "action": "alert-only",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T061549Z-ce6b13ab-e4d-000-finops-scenarios-s4database-wvl2wvm6ehxk-rds-idle.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "idle RDS instance",
+   "planned_action": "stop",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:rds:ap-southeast-1:048792022733:db:finops-scenarios-s4database-wvl2wvm6ehxk",
+   "run_id": "ce6b13ab-e4d",
+   "safety_profile": "LAB",
+   "scenario": "S4",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "rds-idle"
+  },
+  {
+   "action": "alert-only",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T061549Z-ce6b13ab-e4d-001-i-029711714ba76da1a-ec2-idle.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "idle EC2 with local NVMe: stop needs approval in every mode",
+   "planned_action": "stop",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-029711714ba76da1a",
+   "run_id": "ce6b13ab-e4d",
+   "safety_profile": "LAB",
+   "scenario": "S8d",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ec2-idle"
+  },
+  {
+   "action": "alert-only",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T061549Z-ce6b13ab-e4d-002-i-09a56219a2f3e2230-ec2-idle.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "idle EC2, EBS-backed",
+   "planned_action": "stop",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-09a56219a2f3e2230",
+   "run_id": "ce6b13ab-e4d",
+   "safety_profile": "LAB",
+   "scenario": "S1",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ec2-idle"
+  },
+  {
+   "action": "approval-requested",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "PENDING_APPROVAL"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T061549Z-ce6b13ab-e4d-003-vol-03e9729d833045246-ebs-unattached.json",
+   "live_recheck": {
+    "reason": "volume still available (unattached)",
+    "result": "MATCH",
+    "size_gib": 1,
+    "state": "available"
+   },
+   "mode": "APPROVAL",
+   "note": "link expires 2026-12-05T07:15:49Z",
+   "planned_action": "snapshot-and-delete",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-03e9729d833045246",
+   "run_id": "ce6b13ab-e4d",
+   "safety_profile": "LAB",
+   "scenario": "S2",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ebs-unattached"
+  },
+  {
+   "action": "approval-requested",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "PENDING_APPROVAL"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T061549Z-ce6b13ab-e4d-004-vol-0be937e26b43ec064-ebs-unattached.json",
+   "live_recheck": {
+    "reason": "volume still available (unattached)",
+    "result": "MATCH",
+    "size_gib": 1,
+    "state": "available"
+   },
+   "mode": "APPROVAL",
+   "note": "link expires 2026-12-05T07:15:49Z",
+   "planned_action": "snapshot-and-delete",
+   "profile": "TEST",
+   "region": "us-east-1",
+   "resource_arn": "arn:aws:ec2:us-east-1:048792022733:volume/vol-0be937e26b43ec064",
+   "run_id": "ce6b13ab-e4d",
+   "safety_profile": "LAB",
+   "scenario": "S6",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ebs-unattached"
+  },
+  {
+   "action": "approval-requested",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "PENDING_APPROVAL"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T061549Z-ce6b13ab-e4d-005-finops-scenarios-s4database-wvl2wvm6ehxk-rds-idle.json",
+   "live_recheck": {
+    "cpu_average": 3.455,
+    "judged_over_hours": 1,
+    "max_connections": 0.0,
+    "reason": "0 connections, average CPU 3.46% over 1 h",
+    "result": "MATCH",
+    "status": "available"
+   },
+   "mode": "APPROVAL",
+   "note": "link expires 2026-12-05T07:15:49Z",
+   "planned_action": "stop",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:rds:ap-southeast-1:048792022733:db:finops-scenarios-s4database-wvl2wvm6ehxk",
+   "run_id": "ce6b13ab-e4d",
+   "safety_profile": "LAB",
+   "scenario": "S4",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "rds-idle"
+  },
+  {
+   "action": "approval-requested",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "PENDING_APPROVAL"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T061549Z-ce6b13ab-e4d-006-eipalloc-09eb4e3040ba99af3-eip-unassociated.json",
+   "live_recheck": {
+    "dns_referenced": false,
+    "public_ip": "18.138.14.100",
+    "reason": "no AssociationId",
+    "result": "MATCH"
+   },
+   "mode": "APPROVAL",
+   "note": "link expires 2026-12-05T07:15:49Z",
+   "planned_action": "release",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:elastic-ip/eipalloc-09eb4e3040ba99af3",
+   "run_id": "ce6b13ab-e4d",
+   "safety_profile": "LAB",
+   "scenario": "S3",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "eip-unassociated"
+  },
+  {
+   "action": "approval-requested",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "PENDING_APPROVAL"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T061549Z-ce6b13ab-e4d-007-i-029711714ba76da1a-ec2-idle.json",
+   "live_recheck": {
+    "cpu_average": 0.103,
+    "judged_over_hours": 1,
+    "reason": "average CPU 0.10% < 5.0% over 1 h",
+    "result": "MATCH",
+    "state": "running"
+   },
+   "mode": "APPROVAL",
+   "note": "link expires 2026-12-05T07:15:49Z",
+   "planned_action": "stop",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-029711714ba76da1a",
+   "run_id": "ce6b13ab-e4d",
+   "safety_profile": "LAB",
+   "scenario": "S8d",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ec2-idle"
+  },
+  {
+   "action": "approval-requested",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "PENDING_APPROVAL"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T061549Z-ce6b13ab-e4d-008-i-09a56219a2f3e2230-ec2-idle.json",
+   "live_recheck": {
+    "cpu_average": 0.177,
+    "judged_over_hours": 1,
+    "reason": "average CPU 0.18% < 5.0% over 1 h",
+    "result": "MATCH",
+    "state": "running"
+   },
+   "mode": "APPROVAL",
+   "note": "link expires 2026-12-05T07:15:49Z",
+   "planned_action": "stop",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-09a56219a2f3e2230",
+   "run_id": "ce6b13ab-e4d",
+   "safety_profile": "LAB",
+   "scenario": "S1",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ec2-idle"
+  },
+  {
+   "action": "snapshot-started",
+   "actor": "finops-remediator",
+   "after": {
+    "resource": {
+     "snapshot_id": "snap-0765f70555fd51598",
+     "snapshot_state": "pending",
+     "snapshot_tags": {
+      "CostCenter": "finops-scenarios",
+      "Name": "finops-scenario-S2",
+      "Project": "finops-scenarios",
+      "finops-scenario": "S2",
+      "finops-test": "true"
+     },
+     "volume_state": "available"
+    },
+    "status": "SNAPSHOT_PENDING"
+   },
+   "api_calls": [
+    {
+     "call": "ec2:CreateSnapshot",
+     "request_id": "c00cd37f-6338-48a0-a220-db3b8a27e167"
+    }
+   ],
+   "before": {
+    "resource": {
+     "size_gib": 1,
+     "state": "available"
+    },
+    "status": "PENDING_APPROVAL"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T062021Z-b9c2e14e-a4f-000-vol-03e9729d833045246-ebs-unattached.json",
+   "live_recheck": {
+    "reason": "volume still available (unattached)",
+    "result": "MATCH",
+    "size_gib": 1,
+    "state": "available"
+   },
+   "mode": "APPROVAL",
+   "note": "CreateSnapshot snap-0765f70555fd51598 from vol-03e9729d833045246; the volume is deleted on a later run once it completes",
+   "planned_action": "snapshot-and-delete",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-03e9729d833045246",
+   "run_id": "b9c2e14e-a4f",
+   "safety_profile": "LAB",
+   "scenario": "S2",
+   "snapshot_id": "snap-0765f70555fd51598",
+   "timestamp": "2026-12-05T06:20:21Z",
+   "trigger": "approval-handler",
+   "waste_type": "ebs-unattached"
+  },
+  {
+   "action": "snapshot-started",
+   "actor": "finops-remediator",
+   "after": {
+    "resource": {
+     "snapshot_id": "snap-08de30f894079550b",
+     "snapshot_state": "pending",
+     "snapshot_tags": {
+      "CostCenter": "finops-scenarios",
+      "Name": "finops-scenario-S6",
+      "Project": "finops-scenarios",
+      "finops-scenario": "S6",
+      "finops-test": "true"
+     },
+     "volume_state": "available"
+    },
+    "status": "SNAPSHOT_PENDING"
+   },
+   "api_calls": [
+    {
+     "call": "ec2:CreateSnapshot",
+     "request_id": "c82163fa-472e-4784-b541-f2773fdf2d1b"
+    }
+   ],
+   "before": {
+    "resource": {
+     "size_gib": 1,
+     "state": "available"
+    },
+    "status": "PENDING_APPROVAL"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T062031Z-ba1a3fb5-3a5-000-vol-0be937e26b43ec064-ebs-unattached.json",
+   "live_recheck": {
+    "reason": "volume still available (unattached)",
+    "result": "MATCH",
+    "size_gib": 1,
+    "state": "available"
+   },
+   "mode": "APPROVAL",
+   "note": "CreateSnapshot snap-08de30f894079550b from vol-0be937e26b43ec064; the volume is deleted on a later run once it completes",
+   "planned_action": "snapshot-and-delete",
+   "profile": "TEST",
+   "region": "us-east-1",
+   "resource_arn": "arn:aws:ec2:us-east-1:048792022733:volume/vol-0be937e26b43ec064",
+   "run_id": "ba1a3fb5-3a5",
+   "safety_profile": "LAB",
+   "scenario": "S6",
+   "snapshot_id": "snap-08de30f894079550b",
+   "timestamp": "2026-12-05T06:20:31Z",
+   "trigger": "approval-handler",
+   "waste_type": "ebs-unattached"
+  },
+  {
+   "action": "stopped",
+   "actor": "finops-remediator",
+   "after": {
+    "resource": {
+     "status": "stopping"
+    },
+    "status": "REMEDIATED"
+   },
+   "api_calls": [
+    {
+     "call": "rds:StopDBInstance",
+     "request_id": "6989e7d2-35d1-4246-a66a-a3fadd609f24"
+    }
+   ],
+   "before": {
+    "resource": {
+     "cpu_average": 3.437,
+     "judged_over_hours": 1,
+     "max_connections": 0.0,
+     "status": "available"
+    },
+    "status": "PENDING_APPROVAL"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 18.25,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T062040Z-0e354683-ecf-000-finops-scenarios-s4database-wvl2wvm6ehxk-rds-idle.json",
+   "live_recheck": {
+    "cpu_average": 3.437,
+    "judged_over_hours": 1,
+    "max_connections": 0.0,
+    "reason": "0 connections, average CPU 3.44% over 1 h",
+    "result": "MATCH",
+    "status": "available"
+   },
+   "mode": "APPROVAL",
+   "note": "StopDBInstance finops-scenarios-s4database-wvl2wvm6ehxk",
+   "planned_action": "stop",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:rds:ap-southeast-1:048792022733:db:finops-scenarios-s4database-wvl2wvm6ehxk",
+   "run_id": "0e354683-ecf",
+   "safety_profile": "LAB",
+   "scenario": "S4",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:20:40Z",
+   "trigger": "approval-handler",
+   "waste_type": "rds-idle"
+  },
+  {
+   "action": "released",
+   "actor": "finops-remediator",
+   "after": {
+    "resource": {
+     "public_ip": "18.138.14.100",
+     "released": true
+    },
+    "status": "REMEDIATED"
+   },
+   "api_calls": [
+    {
+     "call": "ec2:ReleaseAddress",
+     "request_id": "ade22111-dab1-42af-b3df-509e24349426"
+    }
+   ],
+   "before": {
+    "resource": {
+     "dns_referenced": false,
+     "public_ip": "18.138.14.100"
+    },
+    "status": "PENDING_APPROVAL"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 3.65,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T062052Z-473921b4-e36-000-eipalloc-09eb4e3040ba99af3-eip-unassociated.json",
+   "live_recheck": {
+    "dns_referenced": false,
+    "public_ip": "18.138.14.100",
+    "reason": "no AssociationId",
+    "result": "MATCH"
+   },
+   "mode": "APPROVAL",
+   "note": "ReleaseAddress eipalloc-09eb4e3040ba99af3",
+   "planned_action": "release",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:elastic-ip/eipalloc-09eb4e3040ba99af3",
+   "run_id": "473921b4-e36",
+   "safety_profile": "LAB",
+   "scenario": "S3",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:20:52Z",
+   "trigger": "approval-handler",
+   "waste_type": "eip-unassociated"
+  },
+  {
+   "action": "stopped",
+   "actor": "finops-remediator",
+   "after": {
+    "resource": {
+     "previous_state": "running",
+     "state": "stopping"
+    },
+    "status": "REMEDIATED"
+   },
+   "api_calls": [
+    {
+     "call": "ec2:StopInstances",
+     "request_id": "4364ee13-4220-467d-8499-da40cfe9e371"
+    }
+   ],
+   "before": {
+    "resource": {
+     "cpu_average": 0.179,
+     "judged_over_hours": 1,
+     "state": "running"
+    },
+    "status": "PENDING_APPROVAL"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 9.636,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T062100Z-ffd8d344-83a-000-i-09a56219a2f3e2230-ec2-idle.json",
+   "live_recheck": {
+    "cpu_average": 0.179,
+    "judged_over_hours": 1,
+    "reason": "average CPU 0.18% < 5.0% over 1 h",
+    "result": "MATCH",
+    "state": "running"
+   },
+   "mode": "APPROVAL",
+   "note": "StopInstances i-09a56219a2f3e2230",
+   "planned_action": "stop",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-09a56219a2f3e2230",
+   "run_id": "ffd8d344-83a",
+   "safety_profile": "LAB",
+   "scenario": "S1",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T06:21:00Z",
+   "trigger": "approval-handler",
+   "waste_type": "ec2-idle"
+  },
+  {
+   "action": "sweep-reset",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "PENDING_APPROVAL"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": null,
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T071549Z-ce6b13b9-f4d-000-i-029711714ba76da1a-ec2-idle.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "sweep returned PENDING_APPROVAL to DETECTED",
+   "planned_action": null,
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-029711714ba76da1a",
+   "run_id": "ce6b13b9-f4d",
+   "safety_profile": "LAB",
+   "scenario": "S8d",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T07:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ec2-idle"
+  },
+  {
+   "action": "resolved-on-recheck",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "RESOLVED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": null,
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T071549Z-ce6b13b9-f4d-001-i-029711714ba76da1a-ec2-idle.json",
+   "live_recheck": {
+    "reason": "instance terminated",
+    "result": "CLEAR",
+    "state": "terminated"
+   },
+   "mode": "APPROVAL",
+   "note": "instance terminated",
+   "planned_action": null,
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-029711714ba76da1a",
+   "run_id": "ce6b13b9-f4d",
+   "safety_profile": "LAB",
+   "scenario": "S8d",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T07:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ec2-idle"
+  },
+  {
+   "action": "volume-deleted",
+   "actor": "finops-remediator",
+   "after": {
+    "resource": {
+     "snapshot_id": "snap-0765f70555fd51598",
+     "snapshot_state": "completed",
+     "snapshot_tags": {
+      "CostCenter": "finops-scenarios",
+      "Name": "finops-scenario-S2",
+      "Project": "finops-scenarios",
+      "finops-scenario": "S2",
+      "finops-test": "true"
+     },
+     "volume": "deleted"
+    },
+    "status": "REMEDIATED"
+   },
+   "api_calls": [
+    {
+     "call": "ec2:DeleteVolume",
+     "request_id": "68e7094f-3727-428d-9562-5675f2f3da9c"
+    }
+   ],
+   "before": {
+    "resource": {
+     "size_gib": 1,
+     "snapshot_id": "snap-0765f70555fd51598",
+     "snapshot_progress": "100%",
+     "snapshot_state": "completed",
+     "state": "available"
+    },
+    "status": "SNAPSHOT_PENDING"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.046,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T071549Z-ce6b13b9-f4d-002-vol-03e9729d833045246-ebs-unattached.json",
+   "live_recheck": {
+    "reason": "volume still available (unattached)",
+    "result": "MATCH",
+    "size_gib": 1,
+    "state": "available"
+   },
+   "mode": "APPROVAL",
+   "note": "DeleteVolume vol-03e9729d833045246 after snapshot snap-0765f70555fd51598 completed",
+   "planned_action": "snapshot-and-delete",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-03e9729d833045246",
+   "run_id": "ce6b13b9-f4d",
+   "safety_profile": "LAB",
+   "scenario": "S2",
+   "snapshot_id": "snap-0765f70555fd51598",
+   "timestamp": "2026-12-05T07:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ebs-unattached"
+  },
+  {
+   "action": "volume-deleted",
+   "actor": "finops-remediator",
+   "after": {
+    "resource": {
+     "snapshot_id": "snap-08de30f894079550b",
+     "snapshot_state": "completed",
+     "snapshot_tags": {
+      "CostCenter": "finops-scenarios",
+      "Name": "finops-scenario-S6",
+      "Project": "finops-scenarios",
+      "finops-scenario": "S6",
+      "finops-test": "true"
+     },
+     "volume": "deleted"
+    },
+    "status": "REMEDIATED"
+   },
+   "api_calls": [
+    {
+     "call": "ec2:DeleteVolume",
+     "request_id": "6480f101-faa9-437b-8b47-2aa587ae4f6b"
+    }
+   ],
+   "before": {
+    "resource": {
+     "size_gib": 1,
+     "snapshot_id": "snap-08de30f894079550b",
+     "snapshot_progress": "100%",
+     "snapshot_state": "completed",
+     "state": "available"
+    },
+    "status": "SNAPSHOT_PENDING"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.03,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T071549Z-ce6b13b9-f4d-003-vol-0be937e26b43ec064-ebs-unattached.json",
+   "live_recheck": {
+    "reason": "volume still available (unattached)",
+    "result": "MATCH",
+    "size_gib": 1,
+    "state": "available"
+   },
+   "mode": "APPROVAL",
+   "note": "DeleteVolume vol-0be937e26b43ec064 after snapshot snap-08de30f894079550b completed",
+   "planned_action": "snapshot-and-delete",
+   "profile": "TEST",
+   "region": "us-east-1",
+   "resource_arn": "arn:aws:ec2:us-east-1:048792022733:volume/vol-0be937e26b43ec064",
+   "run_id": "ce6b13b9-f4d",
+   "safety_profile": "LAB",
+   "scenario": "S6",
+   "snapshot_id": "snap-08de30f894079550b",
+   "timestamp": "2026-12-05T07:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "ebs-unattached"
+  },
+  {
+   "action": "alert-only",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "DETECTED"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T081549Z-ce6b13c8-04d-000-finops-scenarios-s4database-wvl2wvm6ehxk-rds-idle.json",
+   "live_recheck": null,
+   "mode": "APPROVAL",
+   "note": "idle again after 1 stop cycle(s): final snapshot, then delete",
+   "planned_action": "snapshot-and-delete",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:rds:ap-southeast-1:048792022733:db:finops-scenarios-s4database-wvl2wvm6ehxk",
+   "run_id": "ce6b13c8-04d",
+   "safety_profile": "LAB",
+   "scenario": "S4",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T08:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "rds-idle"
+  },
+  {
+   "action": "approval-requested",
+   "actor": "finops-remediator",
+   "after": {
+    "status": "PENDING_APPROVAL"
+   },
+   "api_calls": [],
+   "before": {
+    "status": "DETECTED"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 0.0,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T081549Z-ce6b13c8-04d-001-finops-scenarios-s4database-wvl2wvm6ehxk-rds-idle.json",
+   "live_recheck": {
+    "cpu_average": 4.224,
+    "judged_over_hours": 1,
+    "max_connections": 0.0,
+    "reason": "0 connections, average CPU 4.22% over 1 h",
+    "result": "MATCH",
+    "status": "available"
+   },
+   "mode": "APPROVAL",
+   "note": "link expires 2026-12-05T09:15:49Z",
+   "planned_action": "snapshot-and-delete",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:rds:ap-southeast-1:048792022733:db:finops-scenarios-s4database-wvl2wvm6ehxk",
+   "run_id": "ce6b13c8-04d",
+   "safety_profile": "LAB",
+   "scenario": "S4",
+   "snapshot_id": null,
+   "timestamp": "2026-12-05T08:15:49Z",
+   "trigger": "schedule",
+   "waste_type": "rds-idle"
+  },
+  {
+   "action": "deleted-with-final-snapshot",
+   "actor": "finops-remediator",
+   "after": {
+    "resource": {
+     "final_snapshot_id": "finops-final-finops-scenarios-s4database-wvl2wvm6ehxk-20261205-081748",
+     "status": "deleting"
+    },
+    "status": "REMEDIATED"
+   },
+   "api_calls": [
+    {
+     "call": "rds:DeleteDBInstance",
+     "request_id": "f7a0e8ec-3b72-4bef-846e-6e1be78015d4"
+    }
+   ],
+   "before": {
+    "resource": {
+     "cpu_average": 4.209,
+     "judged_over_hours": 1,
+     "max_connections": 0.0,
+     "status": "available"
+    },
+    "status": "PENDING_APPROVAL"
+   },
+   "error": null,
+   "est_monthly_saving_usd": 19.11,
+   "gate": "approval",
+   "key": "remediation-audit/year=2026/month=12/day=05/20261205T081748Z-284b0f89-04f-000-finops-scenarios-s4database-wvl2wvm6ehxk-rds-idle.json",
+   "live_recheck": {
+    "cpu_average": 4.209,
+    "judged_over_hours": 1,
+    "max_connections": 0.0,
+    "reason": "0 connections, average CPU 4.21% over 1 h",
+    "result": "MATCH",
+    "status": "available"
+   },
+   "mode": "APPROVAL",
+   "note": "DeleteDBInstance finops-scenarios-s4database-wvl2wvm6ehxk, final snapshot finops-final-finops-scenarios-s4database-wvl2wvm6ehxk-20261205-081748",
+   "planned_action": "snapshot-and-delete",
+   "profile": "TEST",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:rds:ap-southeast-1:048792022733:db:finops-scenarios-s4database-wvl2wvm6ehxk",
+   "run_id": "284b0f89-04f",
+   "safety_profile": "LAB",
+   "scenario": "S4",
+   "snapshot_id": "finops-final-finops-scenarios-s4database-wvl2wvm6ehxk-20261205-081748",
+   "timestamp": "2026-12-05T08:17:48Z",
+   "trigger": "approval-handler",
+   "waste_type": "rds-idle"
+  }
+ ],
+ "captured_at": "2026-12-05T08:24:35Z",
+ "estate": {
+  "created_at": "2026-12-05T04:23:39Z",
+  "not_priced": [
+   {
+    "id": "vol-02098c9571ab479f1|i-0cd6d6c8f04c964eb",
+    "logical_id": "S2nAttachment",
+    "reason": "no charge (the volume is priced)",
+    "region": "ap-southeast-1",
+    "type": "AWS::EC2::VolumeAttachment"
+   },
+   {
+    "id": "Z10266243MJB5BV0OZ0ZI",
+    "logical_id": "S3nHostedZone",
+    "reason": "hosted zone: not in the price table, not a waste target, free when deleted within 12 hours",
+    "region": "ap-southeast-1",
+    "type": "AWS::Route53::HostedZone"
+   },
+   {
+    "id": "s3n.finops-scenarios.internal",
+    "logical_id": "S3nRecord",
+    "reason": "no charge",
+    "region": "ap-southeast-1",
+    "type": "AWS::Route53::RecordSet"
+   },
+   {
+    "id": "sg-0dc9ded917bbcdf61",
+    "logical_id": "ScenarioSecurityGroup",
+    "reason": "no charge",
+    "region": "ap-southeast-1",
+    "type": "AWS::EC2::SecurityGroup"
+   }
+  ],
+  "note": "Whole scenario estate before the framework acted (Plan 6.0_Final R13 definition). A scenario estate built mostly from waste gives a far higher recovery rate than a real account.",
+  "price_table_date": "2026-11-22",
+  "regions": [
+   "ap-southeast-1",
+   "us-east-1"
+  ],
+  "resources": [
+   {
+    "detail": "t3.micro",
+    "finops_scenario_tag": "S1",
+    "id": "i-09a56219a2f3e2230",
+    "kind": "ec2-instance",
+    "monthly_usd": 9.636,
+    "region": "ap-southeast-1",
+    "scenario": "S1"
+   },
+   {
+    "detail": "8 GiB gp3",
+    "finops_scenario_tag": "S1",
+    "id": "vol-06799d30f19b7073c",
+    "kind": "ebs-volume",
+    "monthly_usd": 0.768,
+    "region": "ap-southeast-1",
+    "scenario": "S1r"
+   },
+   {
+    "detail": "t3.micro",
+    "finops_scenario_tag": "S1n",
+    "id": "i-0cd6d6c8f04c964eb",
+    "kind": "ec2-instance",
+    "monthly_usd": 9.636,
+    "region": "ap-southeast-1",
+    "scenario": "S1n"
+   },
+   {
+    "detail": "8 GiB gp3",
+    "finops_scenario_tag": "S1n",
+    "id": "vol-087cb4d2d1d698257",
+    "kind": "ebs-volume",
+    "monthly_usd": 0.768,
+    "region": "ap-southeast-1",
+    "scenario": "S1n root"
+   },
+   {
+    "detail": "1 GiB gp3",
+    "finops_scenario_tag": "S2",
+    "id": "vol-03e9729d833045246",
+    "kind": "ebs-volume",
+    "monthly_usd": 0.096,
+    "region": "ap-southeast-1",
+    "scenario": "S2"
+   },
+   {
+    "detail": "1 GiB gp3",
+    "finops_scenario_tag": "S2n",
+    "id": "vol-02098c9571ab479f1",
+    "kind": "ebs-volume",
+    "monthly_usd": 0.096,
+    "region": "ap-southeast-1",
+    "scenario": "S2n"
+   },
+   {
+    "detail": "18.138.14.100",
+    "finops_scenario_tag": "S3",
+    "id": "eipalloc-09eb4e3040ba99af3",
+    "kind": "elastic-ip",
+    "monthly_usd": 3.65,
+    "region": "ap-southeast-1",
+    "scenario": "S3"
+   },
+   {
+    "detail": "56.10.202.247",
+    "finops_scenario_tag": "S3n",
+    "id": "eipalloc-0ece413ef90840743",
+    "kind": "elastic-ip",
+    "monthly_usd": 3.65,
+    "region": "ap-southeast-1",
+    "scenario": "S3n"
+   },
+   {
+    "detail": "db.t4g.micro postgres",
+    "finops_scenario_tag": "S4",
+    "id": "finops-scenarios-s4database-wvl2wvm6ehxk",
+    "kind": "rds-instance",
+    "monthly_usd": 18.25,
+    "region": "ap-southeast-1",
+    "scenario": "S4"
+   },
+   {
+    "detail": "20 GiB gp3",
+    "finops_scenario_tag": "S4",
+    "id": "finops-scenarios-s4database-wvl2wvm6ehxk",
+    "kind": "rds-storage",
+    "monthly_usd": 2.76,
+    "region": "ap-southeast-1",
+    "scenario": "S4 storage"
+   },
+   {
+    "detail": "t3.micro",
+    "finops_scenario_tag": "S7",
+    "id": "i-0d5efec5a20ca00d7",
+    "kind": "ec2-instance",
+    "monthly_usd": 9.636,
+    "region": "ap-southeast-1",
+    "scenario": "S7"
+   },
+   {
+    "detail": "8 GiB gp3",
+    "finops_scenario_tag": "S7",
+    "id": "vol-0cb558fcfdde4f716",
+    "kind": "ebs-volume",
+    "monthly_usd": 0.768,
+    "region": "ap-southeast-1",
+    "scenario": "S7 root"
+   },
+   {
+    "detail": "c5d.large",
+    "finops_scenario_tag": "S8d",
+    "id": "i-029711714ba76da1a",
+    "kind": "ec2-instance",
+    "monthly_usd": 81.76,
+    "region": "ap-southeast-1",
+    "scenario": "S8d"
+   },
+   {
+    "detail": "8 GiB gp3",
+    "finops_scenario_tag": "S8d",
+    "id": "vol-04df8a70e45179eac",
+    "kind": "ebs-volume",
+    "monthly_usd": 0.768,
+    "region": "ap-southeast-1",
+    "scenario": "S8d root"
+   },
+   {
+    "detail": "1 GiB gp3",
+    "finops_scenario_tag": "S6",
+    "id": "vol-0be937e26b43ec064",
+    "kind": "ebs-volume",
+    "monthly_usd": 0.08,
+    "region": "us-east-1",
+    "scenario": "S6"
+   }
+  ],
+  "schema_version": 1,
+  "stack_name": "finops-scenarios",
+  "total_monthly_usd": 142.322
+ },
+ "estate_key": "costs/estate/estate-20261205T042339Z.json",
+ "framework": {
+  "ModeDeployed": "APPROVAL",
+  "ProfileDeployed": "TEST",
+  "SafetyProfileDeployed": "LAB"
+ },
+ "outside_estate": [],
+ "records": [
+  {
+   "action_taken": "stop",
+   "alerted_at": "2026-12-05T06:15:49Z",
+   "consecutive_hits": 1,
+   "cpu_average": 0.178,
+   "est_daily_cost_usd": 0.3168,
+   "est_monthly_saving_usd": 9.636,
+   "failure_count": 0,
+   "first_seen": "2026-12-05T06:00:51Z",
+   "instance_type": "t3.micro",
+   "last_seen": "2026-12-05T06:00:51Z",
+   "region": "ap-southeast-1",
+   "remediated_at": "2026-12-05T06:21:00Z",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-09a56219a2f3e2230",
+   "resource_type": "ec2-instance",
+   "scenario": "S1",
+   "status": "REMEDIATED",
+   "stop_cycles": 0,
+   "stopped_at": "2026-12-05T06:21:00Z",
+   "storage_class": "ebs",
+   "waste_type": "ec2-idle"
+  },
+  {
+   "action_taken": "tag",
+   "alerted_at": "2026-12-05T05:15:49Z",
+   "consecutive_hits": 1,
+   "est_daily_cost_usd": 0,
+   "est_monthly_saving_usd": 0,
+   "failure_count": 0,
+   "first_seen": "2026-12-05T05:00:19Z",
+   "last_seen": "2026-12-05T05:00:19Z",
+   "region": "ap-southeast-1",
+   "remediated_at": "2026-12-05T05:15:49Z",
+   "required_tag": "CostCenter",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-09a56219a2f3e2230",
+   "resource_type": "ec2-instance",
+   "scenario": "S1",
+   "status": "REMEDIATED",
+   "untagged_daily_cost_usd": 0.3168,
+   "waste_type": "untagged"
+  },
+  {
+   "action_taken": "tag",
+   "alerted_at": "2026-12-05T05:15:49Z",
+   "consecutive_hits": 1,
+   "est_daily_cost_usd": 0,
+   "est_monthly_saving_usd": 0,
+   "failure_count": 0,
+   "first_seen": "2026-12-05T05:00:19Z",
+   "last_seen": "2026-12-05T05:00:19Z",
+   "region": "ap-southeast-1",
+   "remediated_at": "2026-12-05T05:15:49Z",
+   "required_tag": "CostCenter",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-06799d30f19b7073c",
+   "resource_type": "ebs-volume",
+   "scenario": "S1r",
+   "status": "REMEDIATED",
+   "untagged_daily_cost_usd": 0.025249,
+   "waste_type": "untagged"
+  },
+  {
+   "action_taken": "snapshot-and-delete",
+   "alerted_at": "2026-12-05T05:15:49Z",
+   "config_inuse_check": "NON_COMPLIANT",
+   "consecutive_hits": 2,
+   "est_daily_cost_usd": 0.003156,
+   "est_monthly_saving_usd": 0.046,
+   "failure_count": 0,
+   "first_seen": "2026-12-05T05:00:15Z",
+   "last_seen": "2026-12-05T06:00:15Z",
+   "region": "ap-southeast-1",
+   "remediated_at": "2026-12-05T07:15:49Z",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:volume/vol-03e9729d833045246",
+   "resource_type": "ebs-volume",
+   "scenario": "S2",
+   "size_gib": 1,
+   "snapshot_id": "snap-0765f70555fd51598",
+   "snapshot_started_at": "2026-12-05T06:20:21Z",
+   "status": "REMEDIATED",
+   "volume_created": "2026-12-05T04:18:08Z",
+   "volume_type": "gp3",
+   "waste_type": "ebs-unattached"
+  },
+  {
+   "action_taken": "release",
+   "alerted_at": "2026-12-05T05:15:49Z",
+   "consecutive_hits": 2,
+   "dns_referenced": false,
+   "est_daily_cost_usd": 0.12,
+   "est_monthly_saving_usd": 3.65,
+   "failure_count": 0,
+   "first_seen": "2026-12-05T05:00:41Z",
+   "last_seen": "2026-12-05T06:00:41Z",
+   "public_ip": "18.138.14.100",
+   "region": "ap-southeast-1",
+   "remediated_at": "2026-12-05T06:20:52Z",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:elastic-ip/eipalloc-09eb4e3040ba99af3",
+   "resource_type": "eip",
+   "scenario": "S3",
+   "status": "REMEDIATED",
+   "waste_type": "eip-unassociated"
+  },
+  {
+   "alerted_at": "2026-12-05T05:15:49Z",
+   "consecutive_hits": 4,
+   "dns_records": [
+    "s3n.finops-scenarios.internal."
+   ],
+   "dns_referenced": true,
+   "est_daily_cost_usd": 0.12,
+   "failure_count": 0,
+   "first_seen": "2026-12-05T05:00:41Z",
+   "last_seen": "2026-12-05T08:00:41Z",
+   "public_ip": "56.10.202.247",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:elastic-ip/eipalloc-0ece413ef90840743",
+   "resource_type": "eip",
+   "scenario": "S3n",
+   "status": "DETECTED",
+   "waste_type": "eip-unassociated"
+  },
+  {
+   "action_taken": "snapshot-and-delete",
+   "alerted_at": "2026-12-05T08:15:49Z",
+   "allocated_storage_gib": 20,
+   "consecutive_hits": 1,
+   "cpu_average": 4.39,
+   "engine": "postgres",
+   "est_daily_cost_usd": 0.6,
+   "est_monthly_saving_usd": 19.11,
+   "failure_count": 0,
+   "first_seen": "2026-12-05T06:00:28Z",
+   "instance_class": "db.t4g.micro",
+   "judged_over_hours": 1,
+   "last_seen": "2026-12-05T08:00:28Z",
+   "max_connections": 0,
+   "region": "ap-southeast-1",
+   "remediated_at": "2026-12-05T08:17:48Z",
+   "resource_arn": "arn:aws:rds:ap-southeast-1:048792022733:db:finops-scenarios-s4database-wvl2wvm6ehxk",
+   "resource_type": "rds-instance",
+   "scenario": "S4",
+   "snapshot_id": "finops-final-finops-scenarios-s4database-wvl2wvm6ehxk-20261205-081748",
+   "status": "REMEDIATED",
+   "stop_cycles": 1,
+   "stopped_at": "2026-12-05T06:20:40Z",
+   "storage_type": "gp3",
+   "waste_type": "rds-idle"
+  },
+  {
+   "action_taken": "tag",
+   "alerted_at": "2026-12-05T05:15:49Z",
+   "consecutive_hits": 1,
+   "est_daily_cost_usd": 0,
+   "est_monthly_saving_usd": 0,
+   "failure_count": 0,
+   "first_seen": "2026-12-05T05:00:19Z",
+   "last_seen": "2026-12-05T05:00:19Z",
+   "region": "ap-southeast-1",
+   "remediated_at": "2026-12-05T05:15:49Z",
+   "required_tag": "CostCenter",
+   "resource_arn": "arn:aws:rds:ap-southeast-1:048792022733:db:finops-scenarios-s4database-wvl2wvm6ehxk",
+   "resource_type": "rds-instance",
+   "scenario": "S4",
+   "status": "REMEDIATED",
+   "untagged_daily_cost_usd": 0.69074,
+   "waste_type": "untagged"
+  },
+  {
+   "action_taken": "snapshot-and-delete",
+   "alerted_at": "2026-12-05T05:15:49Z",
+   "consecutive_hits": 2,
+   "est_daily_cost_usd": 0.00263,
+   "est_monthly_saving_usd": 0.03,
+   "failure_count": 0,
+   "first_seen": "2026-12-05T05:00:15Z",
+   "last_seen": "2026-12-05T06:00:15Z",
+   "region": "us-east-1",
+   "remediated_at": "2026-12-05T07:15:49Z",
+   "resource_arn": "arn:aws:ec2:us-east-1:048792022733:volume/vol-0be937e26b43ec064",
+   "resource_type": "ebs-volume",
+   "scenario": "S6",
+   "size_gib": 1,
+   "snapshot_id": "snap-08de30f894079550b",
+   "snapshot_started_at": "2026-12-05T06:20:31Z",
+   "status": "REMEDIATED",
+   "volume_created": "2026-12-05T04:23:01Z",
+   "volume_type": "gp3",
+   "waste_type": "ebs-unattached"
+  },
+  {
+   "consecutive_hits": 1,
+   "cpu_average": 0.179,
+   "est_daily_cost_usd": 0.3168,
+   "failure_count": 0,
+   "first_seen": "2026-12-05T06:00:51Z",
+   "instance_type": "t3.micro",
+   "last_seen": "2026-12-05T06:00:51Z",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-0d5efec5a20ca00d7",
+   "resource_type": "ec2-instance",
+   "scenario": "S7",
+   "status": "EXCLUDED",
+   "stop_cycles": 0,
+   "storage_class": "ebs",
+   "waste_type": "ec2-idle"
+  },
+  {
+   "alerted_at": "2026-12-05T06:15:49Z",
+   "consecutive_hits": 0,
+   "cpu_average": 0.103,
+   "est_daily_cost_usd": 2.688,
+   "failure_count": 0,
+   "first_seen": "2026-12-05T06:00:51Z",
+   "instance_type": "c5d.large",
+   "last_seen": "2026-12-05T06:00:51Z",
+   "region": "ap-southeast-1",
+   "resource_arn": "arn:aws:ec2:ap-southeast-1:048792022733:instance/i-029711714ba76da1a",
+   "resource_type": "ec2-instance",
+   "scenario": "S8d",
+   "status": "RESOLVED",
+   "stop_cycles": 0,
+   "storage_class": "local-nvme",
+   "waste_type": "ec2-idle"
+  }
+ ],
+ "scenario_stacks_created": {
+  "ap-southeast-1": "2026-12-05T04:17:41Z",
+  "us-east-1": "2026-12-05T04:22:52Z"
+ },
+ "schema_version": 1,
+ "session": "s2-approval",
+ "window": {
+  "end": "2026-12-05T08:24:35Z",
+  "start": "2026-12-05T04:17:41Z"
+ }
+}
