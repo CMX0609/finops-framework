@@ -4,6 +4,16 @@ Last updated: 2026-12-06 16:3x MYT (**Phase 5: all three scenario sessions done 
 Build spec: FYP Development Plan 6.0_Final. Intent: Investigation Report (TP071180).
 All values below come from console screens and command output pasted during the session, not from memory.
 
+## Standing rule: check eligibility and cost before any new service (added 2026-12-06 after D12)
+
+Claude must do this **before** giving any instruction that signs up for, enables, subscribes to or creates something in an AWS service or feature that is not already running in this account, and above all before anything offered as a free trial, free tier, free for N days, promotional or Activate credit, or priced per user per month or with a flat monthly account fee. Report the result to the user before step 1 of that service.
+
+1. **Check against this account's facts, which change eligibility:** Paid plan account (Sign up for AWS (advanced), not the Free plan); management account of an AWS Organization since 2026-11-09 (D1); the Free Tier USD 100 credit expired because of the Organization (D10); the Amazon Quick trial was refused (D12); the user pays out of pocket; budget finops-dev-monthly is USD 10/month.
+2. **Read the current pricing page and the trial or free-tier terms** (web search, not memory) for conditions on: new customers, Free plan vs Paid plan accounts, AWS Organizations (management or member account), earlier use, region. Also find what is billed when the trial does not apply (per-user prices, flat account fees, minimums, which role or tier triggers them), whether charges are prorated, how to cancel, and whether billing stops at once.
+3. **"Never subscribed before" is not proof of trial eligibility** (D12: describe-account-subscription said the account did not exist, and the trial was still refused). If the terms don't clearly say the trial applies to a Paid plan account in an Organization, tell the user so, give the worst-case monthly cost, and get an explicit yes to that worst case before sign-up, or find a way to confirm eligibility first.
+4. **Name every sign-up default that changes the price** and say which option to pick (D12: Quick made the signing-up user Admin Pro (Enterprise), which brings the USD 250/month account fee on top of USD 40/user).
+5. **Record in STATE (Account section):** what was started, when, the trial end, the cancel-by date and the cost if not cancelled.
+
 ## Where we are
 
 - **Phase:** **5 — Evaluation and final submission: in progress since 2026-12-02** (plan W14 to W16; the final submission is 16 Dec 2026 (D11), so Phase 5 runs 3 to 14 Dec with 15 Dec spare, design document 15.1). Step 4.8 (Amazon Quick) is now Step 5.7, 8 to 12 Dec
@@ -34,7 +44,7 @@ All values below come from console screens and command output pasted during the 
 
 1. Step 5.6 now: `python scripts/evaluate.py score` (no AWS calls) writes docs/evidence/phase5/results.md and results-pairs.csv from the three captures; commit with the Session 3 evidence.
 2. Mon 7 Dec: `aws sso login`, then `python scripts/evaluate.py anomalies --session s1-dry-run`; rerun `score`. The S9 result is recorded either way (D9 sample stays excluded).
-3. Step 5.7 Amazon Quick, 7-11 Dec: trial started, screenshots from findings/ and anomalies/ within 3 days, subscription **cancelled by 11 Dec** (closes M4 bullet 8).
+3. Step 5.7 Amazon Quick (2026-12-06): **no trial for this account** (refused at sign-up: Paid plan with an Organization). Account finops-fyp-cmx was created before 18:11 MYT (ENTERPRISE, ACCOUNT_CREATED, auth IDENTITY_POOL; the signing-up user was Admin Pro (Enterprise); S3 access to finops-reports-048792022733-ap-southeast-1 only) and deleted unused before 18:24 MYT ("Unsubscribe successful"; describe-account-subscription UNSUBSCRIBED). Still to do: record D12, delete the role aws-quicksight-service-role-v0 and its policies, check the December bill on 7 Dec for an Amazon Quick charge (support case for a courtesy credit if any). Evidence: docs/evidence/phase5/quick/. Chart.js stays the only dashboard.
 4. Step 5.9 survey: on hold until the supervisor confirms details (user, 2026-12-05); questionnaire then drafted to match design document 15.8.
 5. Step 5.10, 13 Dec: Cost Explorer by Project tag for 1-6 Dec (TEST) and 7-12 Dec (STANDARD, framework only); C range; cost-benefit (15.10).
 6. Step 5.11: report in a separate chat (user, 2026-12-06): attach STATE.md and **docs/report/report-evidence-map.md** (Chapter 5 mapped to the evidence, pointers for the other chapters, pending items); 9-14 Dec, 15 Dec spare, submission 16 Dec.
