@@ -140,7 +140,7 @@ Testers and audience: T1 is run by the developer on live AWS; T2 is the step tha
 - Open issue 30: a scenario-stack update fails once the framework has released a resource the stack's outputs read (Session 2, rolled back, nothing changed); S8d was terminated with the CLI instead; teardown unaffected (design document 15.2 change of 2026-12-05).
 - evaluate.py fixes made before any scoring: case-insensitive comparison; approval tokens cut to 6 characters in captures (design document 15.9).
 - Open issue 29: dashboard "not removed" share differs from evaluate.py.
-- D10 (credit expired), D11 (schedule compressed into 3 to 14 Dec) and D12 (Amazon Quick not evaluated: no trial for this account).
+- D10 (credit expired), D11 (schedule compressed into 3 to 14 Dec) and D12 (Amazon Quick not evaluated: the trial account was deleted in the belief it had no trial; the console didn't show the trial, the sign-up email did).
 
 ### 5.4 Summary
 
@@ -179,8 +179,8 @@ Not in the repo: the demo video (recorded in Session 2, being edited).
 | When | Item | Fills |
 | --- | --- | --- |
 | Mon 7 Dec | `evaluate.py anomalies --session s1-dry-run`, rerun `score`, commit | 5.3.6, outcome 39 of 39 or the recorded miss |
-| Done 6 Dec | Amazon Quick: no trial for this account; deleted unused, M4 bullet 8 met by the deletion (D12, docs/evidence/phase5/quick/) | Chapter 4: Chart.js is the only dashboard; Chapter 6 limitation. No Quick dashboard screenshots exist |
-| Mon 7 Dec | December bill: any Amazon Quick charge for the ~25 minutes the account existed | D12 and the one-off evaluation cost (15.10) |
+| Done 6 Dec | Amazon Quick: trial account deleted unused in the belief it had no trial, trial forfeited; M4 bullet 8 met by the deletion (D12, docs/evidence/phase5/quick/) | Chapter 4: Chart.js is the only dashboard; Chapter 6 limitation. No Quick dashboard screenshots exist |
+| Mon 7 Dec | December bill: any Amazon Quick charge for the ~25 minutes the account existed (expected USD 0, trial) | D12 and the one-off evaluation cost (15.10) |
 | After the supervisor replies | Survey: questionnaire, pilot, distribution, at least 30 responses, analysis | 5.2 T2, 5.3.8, Appendix G |
 | 13 Dec | Step 5.10: Cost Explorer for 1 to 6 Dec and 7 to 12 Dec; C range; W / C and U / C | 5.3.7, R12 |
 | Optional | Session 3 screenshots of the dashboard, S8d request email and escalation email | 5.3.2 |
