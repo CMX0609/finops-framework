@@ -375,6 +375,7 @@ Cost Anomaly Detection also publishes "Anomaly Detected" events to Amazon EventB
 | D9 | The M3 check "an anomaly from the monitor reaches the alert email in normalised form and lands under anomalies/" is run with a sample message (scenarios/anomaly-sample.json, AWS's documented format) published to finops-anomaly-raw, not with an anomaly raised by the monitor. Spend in this account (about $0.04 a month) stays far below the subscription's $1 threshold, and AWS documents no way to make Cost Anomaly Detection send a test alert. The sample proves the path from the topic onward; the leg from the monitor to the topic rests on the M1 check (subscriber CONFIRMED). The sample is marked anomalyId finops-test-* and subscriptionName finops-m3-sample. A real anomaly is still tested in Phase 5 (S9), and any real anomaly before then also counts | Accepted 2026-11-28 |
 | D10 | The plan's cost basis (decision 8: spend kept under the USD 100 sign-up credit) no longer holds. The Free Tier credit (ID 10070388781) expired on 2026-11-09 with USD 99.23 unused, because creating the AWS Organization for IAM Identity Center (D1) ends Free Tier credits at once, and the account can't earn more. AWS Support confirmed the cause and declined to reinstate it (case 179621297600323, 2026-12-03). The November 2026 bill was USD 0.00 (the credit covered USD 0.77 of use); every charge from December 2026 is billed. The build is unchanged: the budget has excluded credits since Phase 1, so its alerts already track real spend. Spend from 2026-12-01 to the 16 Dec submission (D11) is estimated at about USD 10 (Phase 5 scenario sessions about 8, framework running cost about 2), plus about USD 1.5 to 2 a month on STANDARD for as long as the framework is kept running after submission | Accepted 2026-12-03 |
 | D11 | The final submission is 16 Dec 2026 (user, 2026-12-03), not 21 Feb 2027 as Plan 6.0_Final's schedule and M5 exit check say. Phase 5 is compressed into 3 to 14 Dec, with 15 Dec kept spare. Nothing in the build changes. What moves (Section 15): the final deployment (Profile STANDARD) follows Session 3 on 7 Dec instead of coming before January; the framework's running cost is measured on STANDARD over 8 to 12 Dec instead of January 2027 (Sections 15.6 and 15.10); the survey runs 7 to 8 Dec instead of W15; the Amazon Quick trial runs 8 to 12 Dec. Moved a day earlier on 2026-12-05, when Session 2 finished a day early: Session 3 and the final deployment 6 Dec, running cost on STANDARD over 7 to 12 Dec, survey 6 to 8 Dec, Amazon Quick 7 to 11 Dec (Section 15.1) | Accepted 2026-12-03 |
+| D12 | Amazon Quick is not evaluated, and the Chart.js dashboard on CloudFront is the only dashboard. At sign-up on 2026-12-06, Quick gave this account no free trial (a Paid plan account that is the management account of an Organization, D1). The plan's step (a 30-day trial, screenshots within 3 days, cancelled by day 5) assumed one. Without it, the account was created on the Enterprise plan with the signing-up user as Admin Pro (Enterprise), at USD 40 per user per month plus a USD 250 per month account fee, and the pricing pages don't say whether charges are prorated. The Quick account existed from 17:57:59 MYT and was deleted unused before 18:24 MYT (no dataset, analysis or SPICE import); the role aws-quicksight-service-role-v0 and its four customer-managed policies were deleted at 18:4x MYT. M4 bullet 8 (subscription confirmed cancelled) is met by the deletion. The IR already named a Chart.js page reading the same S3 data as the fallback if Quick could not be used (IR Section 2.3), and Plan 6.0_Final made Chart.js the primary dashboard. The manifest helper (scripts/quick_manifest.py, which lists only the non-empty findings/ and anomalies/ files) stays in the repository, unused. Any charge for the minutes the account existed is part of the one-off evaluation cost (Section 15.10) | Accepted 2026-12-06 |
 
 ---
 
@@ -748,7 +749,7 @@ Phase 4 makes the savings visible through a weekly report and a dashboard, and p
 | 4.5 | scenarios/template.yaml, scenarios/estate.py, teardown-scenarios.sh | Scenario template in both regions, removed by teardown-scenarios.sh |
 | 4.6 | deploy.sh region and test-deployment overrides (open issue 6), teardown-test-region.sh, us-east-1 clean deploy and teardown | us-east-1 bullets |
 | 4.7 | sam delete finops-framework, then ./deploy.sh | Delete and redeploy keeps history, audit records and subscriptions |
-| 4.8 | Amazon Quick trial: screenshots, then cancel | Quick cancelled |
+| 4.8 | Amazon Quick trial: screenshots, then cancel | Quick cancelled (D12: no trial for this account; deleted unused 2026-12-06) |
 
 Decision 5 (2026-11-30): Step 4.8 runs after the first Phase 5 scenario sessions, when findings/ holds real records, which is what the plan's "once findings/ holds real records" asks. M4 is signed off with only that bullet open, and the bullet closes when the cancellation is confirmed. Open issue 20 (Profile STANDARD, RdsEscalateAfterStops 3) waits until after Phase 5, which needs TEST. Step 4.7 redeploys with the samconfig values in force at the time.
 
@@ -888,7 +889,7 @@ Phase 5 runs the plan's scenario set and scores the framework against a ground t
 | 5.4 | 5 Dec (a day early) | Session 2: APPROVAL, demo video recorded (scenario stack created 12:17:41 MYT, after the 12:15 run) | 3 |
 | 5.5 | 6 Dec | Session 3: ACTIVE | 3 |
 | 5.6 | 7 Dec | Scoring: results tables, snapshot IDs, screenshots; teardown check and the account back to framework-only spend | 4, 5 |
-| 5.7 | 7 to 11 Dec | Step 4.8 Amazon Quick (closes M4 bullet 8), cancelled by 11 Dec | |
+| 5.7 | 6 Dec | Step 4.8 Amazon Quick (closes M4 bullet 8). No trial for this account: the Quick account was deleted unused the same day (D12) | |
 | 5.8 | 6 Dec, after Session 3 | Final deployment, open issue 20 (Profile STANDARD, RdsEscalateAfterStops 3, Mode decided then) | |
 | 5.9 | 6 to 8 Dec | Evaluation survey: questionnaire and pilot ready by 6 Dec, sent 6 or 7 Dec, closed 8 Dec; analysis by 9 Dec | |
 | 5.10 | 13 Dec | Framework running cost (STANDARD, 7 to 12 Dec) and the cost-benefit figure (Section 15.10) | |
@@ -1006,7 +1007,7 @@ Results: W / C at both ends of the C range, and U / C, the number of times one i
 Left out of C:
 
 - The scenario estate (Project=finops-scenarios). It is waste created on purpose for the evaluation and is reported separately as evaluation cost.
-- One-off costs of building and evaluating the framework (Phases 1 to 5, the Amazon Quick trial).
+- One-off costs of building and evaluating the framework (Phases 1 to 5, and any charge for the Amazon Quick account of 6 Dec, D12).
 
 Caveats stated next to the figure:
 

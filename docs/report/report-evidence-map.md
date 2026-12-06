@@ -13,7 +13,7 @@ Chapter outline follows the APU FYP Structure Guidelines (V1, August 2023). Chap
 | Final submission | 16 Dec 2026 (D11), 15 Dec kept spare | design document Section 12, 15.1 |
 | Final deployment | 2026-12-06 16:21 MYT: Mode DRY_RUN, Profile STANDARD, SafetyProfile LAB, RdsEscalateAfterStops 3, layer finops-common:10 | STATE.md, Final deployment |
 | Tests | 583 pytest cases (moto, no live AWS) | STATE.md, Repository |
-| Deviations from Plan 6.0_Final | D1 to D11 with reasons | design document Section 12, STATE.md Deviations |
+| Deviations from Plan 6.0_Final | D1 to D12 with reasons | design document Section 12, STATE.md Deviations |
 | Open issues relevant to the report | 11 (EXCLUDED kept as history), 22 (D9 sample), 29 (dashboard not-removed share), 30 (scenario stack update after framework actions) | STATE.md, Open issues |
 
 Headline Phase 5 results (results.md, generated 2026-12-06T09:02:09Z):
@@ -140,7 +140,7 @@ Testers and audience: T1 is run by the developer on live AWS; T2 is the step tha
 - Open issue 30: a scenario-stack update fails once the framework has released a resource the stack's outputs read (Session 2, rolled back, nothing changed); S8d was terminated with the CLI instead; teardown unaffected (design document 15.2 change of 2026-12-05).
 - evaluate.py fixes made before any scoring: case-insensitive comparison; approval tokens cut to 6 characters in captures (design document 15.9).
 - Open issue 29: dashboard "not removed" share differs from evaluate.py.
-- D10 (credit expired) and D11 (schedule compressed into 3 to 14 Dec).
+- D10 (credit expired), D11 (schedule compressed into 3 to 14 Dec) and D12 (Amazon Quick not evaluated: no trial for this account).
 
 ### 5.4 Summary
 
@@ -168,10 +168,10 @@ Not in the repo: the demo video (recorded in Session 2, being edited).
 | --- | --- |
 | Front matter | Abstract (200 words, up to 6 keywords, SDG mapping) from the headline results above |
 | 1 Introduction | IR Chapter 1, with Plan 6.0_Final "Corrections for the final report" (Sections 1.5.1.4, 1.5.1.5, 1.5.1.6, 1.5.2, R13 and 1.4.4) and the side note's five wording points |
-| 2 Literature review | IR Chapter 2; correct Section 2.1.8 (public IPv4 billing), Section 2.3 (Amazon Quick, not QuickSight Standard) per the plan |
+| 2 Literature review | IR Chapter 2; correct Section 2.1.8 (public IPv4 billing), Section 2.3 (Amazon Quick, not QuickSight Standard) per the plan; Quick was not evaluated (D12), so Chart.js is the dashboard the report describes |
 | 3 Methodology | IR Chapter 3; correct Section 3.1.3 (SAM from increment one, two stacks); data gathering 3.2 and analysis 3.3 reused from the IR survey. The evaluation survey is a testing technique, so it belongs in Chapter 5.2, not here |
-| 4 Design and implementation | design document Sections 1 to 14 (architecture, state table key schema and GSI as database design, status lifecycle, conditional writes, IAM matrix, scanners, remediator, approval flow, reporter and dashboard, packaging); Plan "Changes from the IR architecture"; deviations D1 to D11; redraw Figures 1 and 2 (plan correction "Architecture, Layer 1"); interface screenshots: dashboard, digest email and Slack, approval email and confirmation page, weekly summary |
-| 6 Conclusion | Critical evaluation from Chapter 5; limitations: designed estate, TEST timings, S8 unit-only, single account, open issues 29 and 30, D10; recommendations: ticketing (R11 future work), multi-account through the region loop (side note 2), Config rule events for event-driven scanning (side note 5), stretch scanners, Trusted Advisor via Business Support+ |
+| 4 Design and implementation | design document Sections 1 to 14 (architecture, state table key schema and GSI as database design, status lifecycle, conditional writes, IAM matrix, scanners, remediator, approval flow, reporter and dashboard, packaging); Plan "Changes from the IR architecture"; deviations D1 to D12; redraw Figures 1 and 2 (plan correction "Architecture, Layer 1"); interface screenshots: dashboard, digest email and Slack, approval email and confirmation page, weekly summary |
+| 6 Conclusion | Critical evaluation from Chapter 5; limitations: designed estate, TEST timings, S8 unit-only, single account, open issues 29 and 30, D10, D12 (no Quick evaluation); recommendations: ticketing (R11 future work), multi-account through the region loop (side note 2), Config rule events for event-driven scanning (side note 5), stretch scanners, Trusted Advisor via Business Support+ |
 | Appendices | A PPF; B ethics form (the IR's fast-track approval covers the evaluation survey); C log sheets (6 meetings); D A3 poster; E Gantt chart (actual dates: build ahead of plan, then D11); F sample code (for example state.py conditional writes, the remediator's decision flow, evaluate.py scoring); G respondent demographic profile (from the survey) |
 
 ## 4. Still to come, and what each fills
@@ -179,7 +179,8 @@ Not in the repo: the demo video (recorded in Session 2, being edited).
 | When | Item | Fills |
 | --- | --- | --- |
 | Mon 7 Dec | `evaluate.py anomalies --session s1-dry-run`, rerun `score`, commit | 5.3.6, outcome 39 of 39 or the recorded miss |
-| 7 to 11 Dec | Amazon Quick trial: screenshots from findings/ and anomalies/, cancelled by 11 Dec (Step 5.7, M4 bullet 8) | Chapter 4 dashboard comparison; Chapter 2 and 4 Quick wording |
+| Done 6 Dec | Amazon Quick: no trial for this account; deleted unused, M4 bullet 8 met by the deletion (D12, docs/evidence/phase5/quick/) | Chapter 4: Chart.js is the only dashboard; Chapter 6 limitation. No Quick dashboard screenshots exist |
+| Mon 7 Dec | December bill: any Amazon Quick charge for the ~25 minutes the account existed | D12 and the one-off evaluation cost (15.10) |
 | After the supervisor replies | Survey: questionnaire, pilot, distribution, at least 30 responses, analysis | 5.2 T2, 5.3.8, Appendix G |
 | 13 Dec | Step 5.10: Cost Explorer for 1 to 6 Dec and 7 to 12 Dec; C range; W / C and U / C | 5.3.7, R12 |
 | Optional | Session 3 screenshots of the dashboard, S8d request email and escalation email | 5.3.2 |
