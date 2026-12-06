@@ -44,9 +44,11 @@ fail_on_empty_changeset = false
 # default is 3.
 # EnableSlack=true from Step 3.8 (W11): adds finops-slack-notifier. Needs the
 # foundation deployed with EnableSlack=true first (deploy.sh does that order).
-# Phase 5 (design document 15.2): Mode changes per scenario session: DRY_RUN for
+# Phase 5 (design document 15.2): Mode changed per scenario session: DRY_RUN for
 # Session 1 (Step 5.3), APPROVAL for Session 2, ACTIVE for Session 3.
-parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"true\" Profile=\"TEST\" ScanRegions=\"ALL\" Mode=\"ACTIVE\" RdsEscalateAfterStops=\"1\""
+# Final deployment (Step 5.8, 2026-12-06, open issue 20): Mode DRY_RUN (R1),
+# Profile STANDARD (daily runs, real windows), RdsEscalateAfterStops back to 3.
+parameter_overrides = "FoundationStackName=\"finops-foundation\" SafetyProfile=\"LAB\" EnableSlack=\"true\" Profile=\"STANDARD\" ScanRegions=\"ALL\" Mode=\"DRY_RUN\" RdsEscalateAfterStops=\"3\""
 tags = "Project=\"finops-framework\" finops-managed=\"true\" CostCenter=\"finops-framework\""
 
 # ---------------------------------------------------------------
