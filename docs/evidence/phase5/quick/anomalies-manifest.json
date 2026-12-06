@@ -1,0 +1,13 @@
+{
+  "fileLocations": [
+    {
+      "URIs": [
+        "s3://finops-reports-048792022733-ap-southeast-1/anomalies/year=2026/month=11/day=27/anomaly-20261127T202409Z-finops-test-m3-0001-660c2bb1-883d-5df4-a307-483261143bc5.json",
+        "s3://finops-reports-048792022733-ap-southeast-1/anomalies/year=2026/month=11/day=29/anomaly-20261129T142905Z-finops-test-m3-0001-93ffd790-fd23-5e49-9ccb-b416c5d2a01c.json"
+      ]
+    }
+  ],
+  "globalUploadSettings": {
+    "format": "JSON"
+  }
+}
