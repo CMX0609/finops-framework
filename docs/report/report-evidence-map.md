@@ -1,6 +1,6 @@
 # Final report evidence map
 
-Status: written 2026-12-06 after commit ac4d621 (all three Phase 5 sessions done, final deployment done). For the report chat: attach this file and STATE.md. The numbers below are for orientation. The source of truth for every result is docs/evidence/phase5/results.md (regenerate it with `python scripts/evaluate.py score` after any new capture or anomalies file), and for every design decision docs/design-document.md. Section 4 lists what is still to come and which parts it fills.
+Status: written 2026-12-06 after commit ac4d621 (all three Phase 5 sessions done, final deployment done); updated 2026-12-07 (S9 final: not detected; D12 Amazon Quick; first scheduled weekly summary). For the report chat: attach this file and STATE.md. The numbers below are for orientation. The source of truth for every result is docs/evidence/phase5/results.md (regenerate it with `python scripts/evaluate.py score` after any new capture or anomalies file), and for every design decision docs/design-document.md. Section 4 lists what is still to come and which parts it fills.
 
 Chapter outline follows the APU FYP Structure Guidelines (V1, August 2023). Chapter 5 is mapped in full; the other chapters get pointers only.
 
@@ -23,7 +23,7 @@ Headline Phase 5 results (results.md, generated 2026-12-06T09:02:09Z):
 | TP / FP / FN | 11 / 0 / 0 | 11 / 0 / 0 | 11 / 0 / 0 | 33 / 0 / 0 |
 | Precision, recall | 1.000, 1.000 | 1.000, 1.000 | 1.000, 1.000 | 1.000, 1.000 |
 | Negative controls clean | 7 of 7 | 5 of 5 | 5 of 5 | 17 of 17 |
-| Outcomes as expected | 12 of 13 (S9 anomaly pending) | 13 of 13 | 13 of 13 | 38 of 39 |
+| Outcomes as expected | 12 of 13 (S9 anomaly not detected) | 13 of 13 | 13 of 13 | 38 of 39 |
 | Recovery rate (R13) | 0.0% (R1, by design) | 22.8% | 22.8% | per session only |
 | Detected but not removed | 54.9% | 66.8% | 66.8% | mostly S8d (never stopped without approval) |
 | Estate (USD per month) | 230.69 (with S9) | 142.32 | 142.32 | |
@@ -80,7 +80,7 @@ Testers and audience: T1 is run by the developer on live AWS; T2 is the step tha
 - ACTIVE (Session 3): S1 and S4 stopped with no approval (reversible, R3); S2, S6, S3 still behind approval because AllowAutoDestructive=false (R3); RDS deletion always behind approval. Screenshots s3-active/ (digests 1 and 2).
 - R4: S2 and S6 volumes deleted only after their snapshots completed (results.md "Snapshot IDs"; snapshots carried finops-test=true and 0 aws: tags, STATE.md Sessions 2 and 3).
 - R6 (PRODUCTION profile) was proven in Phase 3 (M3, Step 3.6e) and the IAM matrix, not in Phase 5.
-- The one open outcome: S9 anomaly (5.3.6).
+- The one outcome not met: the S9 anomaly, which Cost Anomaly Detection did not raise (5.3.6).
 
 #### 5.3.3 Time-to-remediation
 
@@ -103,8 +103,8 @@ Testers and audience: T1 is run by the developer on live AWS; T2 is the step tha
 
 #### 5.3.6 Cost anomaly (S9)
 
-- Evidence: results.md "Cost anomalies (S9)" (none at the time of writing); STATE.md Session 1 (S9 m5.large ran about 24 h on 3 to 4 Dec; Default-Services-Monitor LastEvaluatedDate 2026-12-04T02:27:48Z; 0 anomalies on 4 Dec); dashboard daily-spend spike; the detection path proven end to end with the D9 sample in M3 (docs/evidence/anomaly-m3-20261128-0424.md, email-anomaly-20261129.png, slack-anomaly-20261129.png).
-- **Pending: final check Mon 7 Dec** with `python scripts/evaluate.py anomalies --session s1-dry-run`, then rerun score. Report either outcome (the plan says so); likely reasons if none: small impact (about USD 3 against a USD 1 subscription threshold) and an EC2 baseline that already holds earlier test spikes.
+- Evidence: results.md "Cost anomalies (S9)" (no anomaly in any session window); s1-dry-run/anomalies-20261207T023454Z.json (0 records since 2026-12-03T02:17:48Z); billing-home-20261207.png ("Cost anomalies status (MTD): None detected"); Default-Services-Monitor LastEvaluatedDate 2026-12-07T02:13:43Z (STATE.md Step 5.6 bullet); STATE.md Session 1 (S9 m5.large ran about 24 h on 3 to 4 Dec; Default-Services-Monitor LastEvaluatedDate 2026-12-04T02:27:48Z; 0 anomalies on 4 Dec); dashboard daily-spend spike; the detection path proven end to end with the D9 sample in M3 (docs/evidence/anomaly-m3-20261128-0424.md, email-anomaly-20261129.png, slack-anomaly-20261129.png).
+- **Result (final 2026-12-07): not detected.** S9 is the one pre-registered outcome not met (38 of 39 pooled). The monitor evaluated three days after S9 ended and raised no anomaly at all, so the miss is in the managed service, not in the framework's path (SNS, anomaly processor, anomalies/, email and Slack), which the D9 sample proved end to end in M3. The USD 1 alert threshold is not the cause either, because nothing was raised for it to filter. Report it as a limitation of relying on Cost Anomaly Detection in a young, low-spend account, with likely reasons stated as hypotheses, not findings: a spike of about USD 2.88 for one day (design document Section 10, B4), a short spend history (the account dates from November 2026) and an EC2 baseline that already holds the scenario sessions' spend. Possible improvement: a simple threshold alarm on daily spend beside Cost Anomaly Detection (Chapter 6).
 
 #### 5.3.7 Running cost (R12) and cost-benefit
 
@@ -144,7 +144,7 @@ Testers and audience: T1 is run by the developer on live AWS; T2 is the step tha
 
 ### 5.4 Summary
 
-Points to close on: T1 met every pre-registered expectation except the pending S9 anomaly; the safety design held in every mode (nothing destructive without approval, nothing at all in DRY_RUN); recovery 22.8% meets the SME B3 bar on a waste-heavy estate; R12 and the survey complete the chapter once their figures are in.
+Points to close on: T1 met every pre-registered expectation except the S9 anomaly, which Cost Anomaly Detection did not raise; the safety design held in every mode (nothing destructive without approval, nothing at all in DRY_RUN); recovery 22.8% meets the SME B3 bar on a waste-heavy estate; R12 and the survey complete the chapter once their figures are in.
 
 ## 2. Evidence index
 
@@ -157,6 +157,10 @@ Phase 5 (docs/evidence/phase5/):
 | s2-approval/ | capture-20261205T082435Z.json; email- and slack-digest-s2-1 and -s2-2-20261205.png; email-approval-escalation-s2-20261205.png (link blacked out); dashboard-s2-1 and -2-20261205.png |
 | s3-active/ | capture-20261206T075616Z.json (and the superseded T075230Z); email- and slack-digest-s3-1 and -s3-2-20261206.png |
 | budget-alert-50pct-20261204.png | Budget alert, USD 5.20 of USD 10 |
+| s1-dry-run/anomalies-20261207T023454Z.json | Final S9 check: 0 anomaly records |
+| email- and slack-weekly-summary-20261207.png | First scheduled weekly summary (02:00 MYT, STANDARD); unsubscribe link blacked out |
+| billing-home-20261207.png | Billing home 7 Dec: month-to-date USD 8.03, anomalies none detected, budget alerts 50% and 80% |
+| quick/ | Amazon Quick (D12): manifests, subscriptions, AWS services, users (email blacked out), sign-up email (30-day trial), deletion, bill-december-20261207.png (no Quick line) |
 
 Earlier phases (docs/evidence/), useful for Chapters 4 and 5: iam-matrix-LAB-* and iam-matrix-PRODUCTION-* (.md and .csv); email-digest-20261129.png, email-digest-m4-20261201.png, slack-digest-*.png; email-weekly-summary-20261130.png, slack-weekly-summary-20261130.png; dashboard-before-reload and dashboard-after-reload-20261130.png, dashboard-page-20261130.md, data-20261130T112519Z.json; email-approval-before-delete-m4-20261201.png, approval-old-link-dead-m4-20261201.png, approval-new-link-reused-m4-20261201.png; anomaly-m3-20261128-0424.md, email-anomaly-20261129.png, slack-anomaly-20261129.png; framework-redeploy-m4-20261201.md, us-east-1-clean-deploy-20261201.md and its screenshots; scenario-template-m4-20261201.md; reporter-first-run-20261130.md; slack-m3-20261130.md; subject-limit-i23-20261130.md; layer-cache-i27-20261201.md; price-snapshot-20261122.json, pricing-calculator-20261122.pdf; state-snapshot-*.txt.
 
@@ -178,9 +182,9 @@ Not in the repo: the demo video (recorded in Session 2, being edited).
 
 | When | Item | Fills |
 | --- | --- | --- |
-| Mon 7 Dec | `evaluate.py anomalies --session s1-dry-run`, rerun `score`, commit | 5.3.6, outcome 39 of 39 or the recorded miss |
+| Done 7 Dec | `evaluate.py anomalies --session s1-dry-run`, `score` rerun: S9 not detected | 5.3.6, outcomes 38 of 39 |
 | Done 6 Dec | Amazon Quick: trial account deleted unused in the belief it had no trial, trial forfeited; M4 bullet 8 met by the deletion (D12, docs/evidence/phase5/quick/) | Chapter 4: Chart.js is the only dashboard; Chapter 6 limitation. No Quick dashboard screenshots exist |
-| Mon 7 Dec | December bill: any Amazon Quick charge for the ~25 minutes the account existed (expected USD 0, trial) | D12 and the one-off evaluation cost (15.10) |
+| Done 7 Dec | December bill: no Amazon Quick line among 18 services | D12 and the one-off evaluation cost (15.10) |
 | After the supervisor replies | Survey: questionnaire, pilot, distribution, at least 30 responses, analysis | 5.2 T2, 5.3.8, Appendix G |
 | 13 Dec | Step 5.10: Cost Explorer for 1 to 6 Dec and 7 to 12 Dec; C range; W / C and U / C | 5.3.7, R12 |
 | Optional | Session 3 screenshots of the dashboard, S8d request email and escalation email | 5.3.2 |

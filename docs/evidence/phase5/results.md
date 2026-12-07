@@ -1,6 +1,6 @@
 # Phase 5 results
 
-Generated 2026-12-06T09:02:09Z by scripts/evaluate.py score. Ground truth: scenarios/ground-truth.csv, SHA-256 3109e97a5ec7795d9e4b23b4af496ee67ebe3246b7d2d0d01b52db9e85bd44f6. Captures: s1-dry-run/capture-20261205T032803Z.json, s2-approval/capture-20261205T082435Z.json, s3-active/capture-20261206T075616Z.json.
+Generated 2026-12-07T02:35:03Z by scripts/evaluate.py score. Ground truth: scenarios/ground-truth.csv, SHA-256 3109e97a5ec7795d9e4b23b4af496ee67ebe3246b7d2d0d01b52db9e85bd44f6. Captures: s1-dry-run/capture-20261205T032803Z.json, s2-approval/capture-20261205T082435Z.json, s3-active/capture-20261206T075616Z.json.
 
 Precision = correct flagged pairs / all flagged pairs. Recall = correct flagged pairs / all labelled pairs (Plan 6.0_Final Phase 5). A pair is one resource and one waste type; S8 (moto) is reported separately, not in these figures.
 
