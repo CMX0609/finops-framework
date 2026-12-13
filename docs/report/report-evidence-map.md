@@ -1,6 +1,6 @@
 # Final report evidence map
 
-Status: written 2026-12-06 after commit ac4d621 (all three Phase 5 sessions done, final deployment done); updated 2026-12-07 (S9 final: not detected; D12 Amazon Quick; first scheduled weekly summary). For the report chat: attach this file and STATE.md. The numbers below are for orientation. The source of truth for every result is docs/evidence/phase5/results.md (regenerate it with `python scripts/evaluate.py score` after any new capture or anomalies file), and for every design decision docs/design-document.md. Section 4 lists what is still to come and which parts it fills.
+Status: written 2026-12-06 after commit ac4d621 (all three Phase 5 sessions done, final deployment done); updated 2026-12-07 (S9 final: not detected; D12 Amazon Quick; first scheduled weekly summary); updated 2026-12-09 in the report chat (D13: evaluation survey dropped, testing plan is now black-box scenario testing, white-box unit and IAM testing, and a UAT with three testers; Chapters 1 to 3 revised; Figures 1 and 2 redrawn); updated 2026-12-13 in the report chat (UAT done 11 and 12 Dec; running cost computed from docs/evidence/phase5/costs/; Chapter 5 written); updated 2026-12-14 (UAT testers named, whole form in 5.2.4, per-tester responses in 5.3.9, filled forms in Appendix H; Step 5.10 still due). For the report chat: attach this file and STATE.md. The numbers below are for orientation. The source of truth for every result is docs/evidence/phase5/results.md (regenerate it with `python scripts/evaluate.py score` after any new capture or anomalies file), and for every design decision docs/design-document.md. Section 4 lists what is still to come and which parts it fills.
 
 Chapter outline follows the APU FYP Structure Guidelines (V1, August 2023). Chapter 5 is mapped in full; the other chapters get pointers only.
 
@@ -12,8 +12,8 @@ Chapter outline follows the APU FYP Structure Guidelines (V1, August 2023). Chap
 | Build period | 2026-11-09 to 2026-12-06 (Phases 1 to 4 and the Phase 5 sessions) | STATE.md, Where we are |
 | Final submission | 16 Dec 2026 (D11), 15 Dec kept spare | design document Section 12, 15.1 |
 | Final deployment | 2026-12-06 16:21 MYT: Mode DRY_RUN, Profile STANDARD, SafetyProfile LAB, RdsEscalateAfterStops 3, layer finops-common:10 | STATE.md, Final deployment |
-| Tests | 583 pytest cases (moto, no live AWS) | STATE.md, Repository |
-| Deviations from Plan 6.0_Final | D1 to D12 with reasons | design document Section 12, STATE.md Deviations |
+| Tests | 590 pytest cases (moto, no live AWS) | STATE.md, Repository |
+| Deviations from Plan 6.0_Final | D1 to D13 with reasons | design document Section 12, STATE.md Deviations |
 | Open issues relevant to the report | 11 (EXCLUDED kept as history), 22 (D9 sample), 29 (dashboard not-removed share), 30 (scenario stack update after framework actions) | STATE.md, Open issues |
 
 Headline Phase 5 results (results.md, generated 2026-12-06T09:02:09Z):
@@ -32,6 +32,8 @@ Headline Phase 5 results (results.md, generated 2026-12-06T09:02:09Z):
 
 The guideline asks for: 5.1 Introduction; 5.2 Testing Design / Plan (at least two techniques, a testing template, executed with the intended target audience, at least 3 testers depending on the technique); 5.3 System Testing and Discussion (execution and results of the techniques); 5.4 Summary.
 
+Testing plan (user, 2026-12-09, after D13): three techniques. T1 black-box scenario testing, T2 white-box unit testing (with the IAM matrix), T3 user acceptance testing with three testers from the target groups. The UAT is run for real with the form below; no result is written until the forms are back.
+
 ### 5.1 Introduction
 
 What it covers: the evaluation set out in Objective 1.4.4 and Section 1.5.1.6 of the IR, run as Phase 5 of Plan 6.0_Final, compressed into 3 to 6 Dec by the 16 Dec submission (D11).
@@ -43,9 +45,9 @@ Sources: Plan 6.0_Final, Phase 5; design document Section 15 introduction; IR Se
 | Technique | Role | Design and template | Where |
 | --- | --- | --- | --- |
 | T1. Black-box scenario testing against a pre-registered ground truth | Main technique 1: detection, outcome per mode, time, recovery | Scenario set S1 to S9 (Plan Phase 5 table), three sessions (DRY_RUN, APPROVAL, ACTIVE), the ground truth as the testing template, scoring rules fixed before any run | Plan Phase 5; scenarios/ground-truth.csv; scenarios/template.yaml; design document 15.2 (sessions), 15.3 (ground truth and scoring), 15.4 (time), 15.5 (recovery) |
-| T2. Evaluation survey with the System Usability Scale plus relevance items, target audience, at least 30 respondents | Main technique 2 (the guideline names SUS); usability and relevance (IR 1.5.1.6) | Consent, Section A role and demographics (IR's four groups), Section B the 10 SUS items, Section C relevance items tied to R1, R2, R3, R6, R10, R11, R13, two open questions | design document 15.8; **pending: details being confirmed with the supervisor (2026-12-05)** |
-| Supporting: white-box unit tests | Logic of every function without live AWS, including S8 (instance-store root) | pytest with moto, 583 cases | tests/; pytest.ini; STATE.md Repository |
-| Supporting: least-privilege IAM matrix | Objective 1, R6: every role refused what it should be, under LAB and PRODUCTION | iam simulate-principal-policy, allow and deny lists | scripts/iam_matrix.py; docs/evidence/iam-matrix-LAB-20261201-2348.md (latest LAB), iam-matrix-PRODUCTION-20261128-0151.md (latest PRODUCTION) |
+| T2. White-box unit testing | Main technique 2: the logic of every function without live AWS, including S8 (instance-store root), the status lifecycle, conditional writes, approval tokens and the reporter | pytest with moto, 590 cases; each test names the behaviour it pins; S8 by tests/test_scanner_ec2.py::test_instance_store_root_is_classified and tests/test_remediator_actions.py::test_instance_store_root_is_never_stopped | tests/; pytest.ini; STATE.md Repository |
+| T3. User acceptance testing (UAT) | Main technique 3: target users read and act on the outputs (digest by email and Slack, mode, approval email and page, dashboard, weekly summary); replaces the dropped survey (D13) and meets the guideline's "intended target audience, at least 3 testers" | Google Form built from the template (Docs artifact "UAT Form: FinOps Framework", https://claude.ai/artifact/TaCNKHEnqhQswESS4p2cku): consent; Section A profile; Section B six tasks B1 to B6; Section C the 10 SUS items; Section D two open questions | **Done:** three face-to-face sessions on the development laptop with the live inbox, Slack and dashboard, after the demo video: Ng Kah Wai (NKW_CE) 11 Dec 20:00-21:25, Tan Kai Heng (TKH_TECH-MNG) 12 Dec 09:35-10:45, Low Yong Fai (LYF_IT-CONSULT) 12 Dec 17:20-18:40. Responses exported from Google Forms on 13 Dec (CSV). Testers named in the report with their emails, with their verbal agreement (user, 2026-12-14). Ethics: the IR's fast-track approval (user, 2026-12-13) |
+| T2, part 2: least-privilege IAM matrix | White-box check of every role (Objective 1, R6): allowed and refused calls under LAB and PRODUCTION | iam simulate-principal-policy, allow and deny lists | scripts/iam_matrix.py; docs/evidence/iam-matrix-LAB-20261201-2348.md (latest LAB), iam-matrix-PRODUCTION-20261128-0151.md (latest PRODUCTION) |
 | Supporting: milestone exit checks M1 to M4 | Integration and acceptance checks per phase | Plan exit checks | STATE.md milestone tables; docs/evidence/ (Section 2 below) |
 | Supporting: Compute Optimizer cross-check | Independent check on the idle EC2 finding (replaces Trusted Advisor, plan decision 3) | Long run in Session 1, agreement rule in the ground truth | design document 15.7 |
 
@@ -56,12 +58,12 @@ Measures, as defined before the sessions (Plan Phase 5 "Measured results"; desig
 1. Precision and recall over (resource, waste type) pairs
 2. Time-to-remediation, first_seen to the action timestamp, by stage
 3. Recovery rate per waste type and in total, one denominator (estate total), untagged counted 0
-4. Framework running cost by Project tag with an untagged upper bound (pending, 13 Dec)
+4. Framework running cost by Project tag with an untagged upper bound (done 13 Dec)
 5. Agreement with Compute Optimizer
-6. Survey results (pending)
-7. Cost-benefit W / C and U / C (design document 15.10, pending the cost figure)
+6. UAT results: task completion per task and the SUS score per tester and mean (done)
+7. Cost-benefit W / C and U / C (design document 15.10, done 13 Dec)
 
-Testers and audience: T1 is run by the developer on live AWS; T2 is the step that must reach the target audience (at least 30, purposive sampling as in the IR, demographics in Appendix G).
+Testers and audience: T1 and T2 are run by the developer (T1 on live AWS, T2 with moto and the IAM policy simulator); T3 is the step that reaches the target audience: three testers, one from each of three of the four target groups; profile in Chapter 5 Table 23 (Appendix G is the IR survey demographics and is unrelated to the UAT).
 
 ### 5.3 System testing and discussion
 
@@ -109,12 +111,19 @@ Testers and audience: T1 is run by the developer on live AWS; T2 is the step tha
 #### 5.3.7 Running cost (R12) and cost-benefit
 
 - Method: design document 15.6 (Cost Explorer by Project tag: finops-framework, finops-scenarios, untagged; TEST 1 to 6 Dec, STANDARD 7 to 12 Dec, monthly = daily average x 365 / 12) and 15.10 (C range, W = 22.8% session removal USD 32.47 per month, U = USD 9.636 idle t3.micro; report W / C and U / C as a break-even).
-- **Pending: Step 5.10 on 13 Dec.**
+- **Figures computed 13 Dec (Chapter 5, Table 27); Step 5.10 itself is due 14 Dec 10:00, so Table 27, the R12 row and 5.4 must be checked against its output.** Source: docs/evidence/phase5/costs/ce-20261207-12-standard.json and ce-20261201-06-test.json (Cost Explorer by Project tag and service, UnblendedCost, every day still Estimated). STANDARD 7-12 Dec: finops-framework USD 0.1624 (Secrets Manager 0.1409, S3 0.0215, DynamoDB 0.00001), untagged USD 0.0004, finops-scenarios 0; C = USD 0.823 to 0.825 a month. TEST 1-6 Dec: finops-framework 0.1980, untagged 0.5203 (Config 0.461, Cost Explorer 0.05), finops-scenarios 6.7412; USD 1.00 to 3.64 a month. W / C about 39 (W = 32.47); U / C about 11.7 (U = 9.636). R12 (Table 7 wording: near-zero running cost measured from tagged spend): met; most of it is the two Secrets Manager secrets.
 - Context for the discussion: the Free Tier credit expired on 2026-11-09 because creating the Organization for IAM Identity Center ends it (D10, AWS Support case 179621297600323), so every figure is real billed spend; November's bill was USD 0.00 (credit covered USD 0.77); the account budget's 50% alert fired on 2026-12-04 at USD 5.20 (docs/evidence/phase5/budget-alert-50pct-20261204.png), most of it the evaluation estate, which is excluded from C.
 
-#### 5.3.8 Survey (T2)
+#### 5.3.8 User acceptance test (T3)
 
-- Method: design document 15.8. **Pending: questionnaire waits for the supervisor's confirmation; then distribution, at least 30 responses, SUS score, relevance items, demographics for Appendix G.**
+- Method: the UAT form (Docs artifact above), three sessions of 30 to 40 minutes. Materials: s2-approval digest screenshots (B1 to B3), approval email and confirmation page (B4, live under Mode=APPROVAL with a test volume, or the escalation screenshot and the demo recording), the CloudFront dashboard (B5), email-weekly-summary-20261207.png (B6).
+- **Done (Chapter 5, 5.2.4 and 5.3.9).** Testers named in session order (2026-12-14 change, verbal agreement): Ng Kah Wai, cloud engineer/DevOps (Cloud Service Deliverer, under 1 year AWS, 18-24); Tan Kai Heng, SME technical lead/manager (DevOps manager, 1-3 years, 25-34); Low Yong Fai, cloud architect/IT consultant (Freelance IT (Cloud) Consultant, 1-3 years, 18-24); all male. Tasks: 18 attempts, 14 completed, 4 with help (B3 all three; B6 Ng Kah Wai), 0 not completed. SUS Ng Kah Wai 67.5, Tan Kai Heng 70.0, Low Yong Fai 62.5, mean 66.7 (Sauro 2011 average 68; Bangor et al. 2009 OK 50.9, Good 71.4). Lowest items C4, C7, C10 (learning). Themes: mode/profile names need a plain meaning; weekly summary text-only; no fresh deploy shown, documentation thin; too few services; Slack not used by every team. 5.2.4 shows the whole form as Figures 58 to 62 (Section 1, A, B, C, D and closing); 5.3.9 has one subsection and one response table per tester (Tables 30 to 32), then Table 33 SUS and Table 34 themes. Appendix H holds one filled response form per tester (Figures H1 to H6, two pages each, transcribed from the Google Form). Appendix G is not used for the UAT. New references: Brooke (1996), Bangor, Kortum and Miller (2009), Sauro (2011).
+- The evaluation survey of design document 15.8 was dropped (D13); design document 15.1 (row 5.9) and 15.8 still describe it: update pending.
+
+#### 5.3.8a White-box testing (T2)
+
+- Evidence: 590 pytest cases (`python -m pytest -q`), STATE.md Repository; IAM matrix 334/334 under LAB (iam-matrix-LAB-20261201-2348.md) and the PRODUCTION run (iam-matrix-PRODUCTION-20261128-0151.md).
+- Points: what the unit tests cover that the live sessions cannot (S8 instance-store, lost conditional writes, UNKNOWN re-checks, lease expiry, replayed approval links); the matrix proves each role refuses what it should.
 
 #### 5.3.9 Requirement traceability (R1 to R14)
 
@@ -131,7 +140,7 @@ Testers and audience: T1 is run by the developer on live AWS; T2 is the step tha
 | R9 audit trail in S3 | 31 and 29 audit records in the Session 2 and 3 captures; remediation-audit/ |
 | R10 single-command deployment | M4: framework delete and redeploy, us-east-1 clean deploy (docs/evidence/framework-redeploy-m4-20261201.md, us-east-1-clean-deploy-20261201.md) |
 | R11 email and instant messaging | Every digest by email and Slack; ticketing future work |
-| R12 near-zero running cost | 5.3.7 (pending 13 Dec) |
+| R12 near-zero running cost | 5.3.7: USD 0.82 to 0.83 a month on STANDARD, 87% Secrets Manager; met |
 | R13 quantified, double-digit savings | 22.8% (5.3.4); dashboard; weekly summary |
 | R14 modular components | One function per scanner, shared layer, two stacks (design document) |
 
@@ -144,7 +153,7 @@ Testers and audience: T1 is run by the developer on live AWS; T2 is the step tha
 
 ### 5.4 Summary
 
-Points to close on: T1 met every pre-registered expectation except the S9 anomaly, which Cost Anomaly Detection did not raise; the safety design held in every mode (nothing destructive without approval, nothing at all in DRY_RUN); recovery 22.8% meets the SME B3 bar on a waste-heavy estate; R12 and the survey complete the chapter once their figures are in.
+Points to close on: T1 met every pre-registered expectation except the S9 anomaly, which Cost Anomaly Detection did not raise; the safety design held in every mode (nothing destructive without approval, nothing at all in DRY_RUN); recovery 22.8% meets the SME B3 bar on a waste-heavy estate; R12 (13 Dec) and the UAT results complete the chapter once their figures are in.
 
 ## 2. Evidence index
 
@@ -166,17 +175,21 @@ Earlier phases (docs/evidence/), useful for Chapters 4 and 5: iam-matrix-LAB-* a
 
 Not in the repo: the demo video (recorded in Session 2, being edited).
 
+## 2a. Chapter 5 as written (2026-12-13)
+
+Docs artifact "Final Report: Chapter 5 Result and Discussion", https://claude.ai/artifact/JwyKHQEs5p9SpqWN6BFCSW. Structure follows the guideline: 5.1 Introduction; 5.2 Testing Design / Plan (5.2.1 techniques, 5.2.2 black-box, 5.2.3 white-box, 5.2.4 UAT); 5.3 System Testing and Discussion (5.3.1 detection, 5.3.2 outcome per mode, 5.3.3 time, 5.3.4 recovery, 5.3.5 Compute Optimizer, 5.3.6 S9, 5.3.7 running cost, 5.3.8 white-box, 5.3.9 UAT, 5.3.10 traceability, 5.3.11 problems and limitations); 5.4 Summary. Figures 58 to 65 and H1 to H6, Tables 20 to 35. 2026-12-14: Chapters 1 to 5 no longer cite Plan 6.0_Final, the design document, plan step numbers, open issue numbers or "the IR" (none of these is submitted); they point to the report's own sections instead (Table 2 for phases and milestones, Table 19 for D1 to D13, Chapter 3 for the survey). Unit test counts by area (pytest --collect-only, 590): shared layer 166, scanners 94, remediator 98, approval handler 16, anomaly processor 50, Slack notifier 56, reporter 27, evaluation and tooling 83.
+
 ## 3. Pointers for the other chapters
 
 | Chapter | Main sources |
 | --- | --- |
 | Front matter | Abstract (200 words, up to 6 keywords, SDG mapping) from the headline results above |
-| 1 Introduction | IR Chapter 1, with Plan 6.0_Final "Corrections for the final report" (Sections 1.5.1.4, 1.5.1.5, 1.5.1.6, 1.5.2, R13 and 1.4.4) and the side note's five wording points |
-| 2 Literature review | IR Chapter 2; correct Section 2.1.8 (public IPv4 billing), Section 2.3 (Amazon Quick, not QuickSight Standard) per the plan; Quick was not evaluated (D12), so Chart.js is the dashboard the report describes |
-| 3 Methodology | IR Chapter 3; correct Section 3.1.3 (SAM from increment one, two stacks); data gathering 3.2 and analysis 3.3 reused from the IR survey. The evaluation survey is a testing technique, so it belongs in Chapter 5.2, not here |
+| 1 Introduction | **Done 2026-12-09** in docs/report/Chapters 1-3 revised.md (all plan corrections, D10, D12, D13; sections reordered to the guideline: 1.6 Potential Benefit, 1.7 Overview). Figures 1 and 2 redrawn: docs/report/figures/Figure1_Architecture.png, Figure2_Pipeline.png. 1.8.3 actual schedule done 2026-12-10 (Figure_Actual_Gantt.png and Table 2; October = research and redesign, counted in Phase 1; Phase 2 21 to 23 Nov per user) |
+| 2 Literature review | **Done 2026-12-09** in docs/report/Chapters 1-3 revised.md (2.1.8 IPv4 billing with Barr (2023), Table 2 EBS 14 days and built rows, Table 3, 2.3.3 as built, Table 5 versions). Three references to add are listed at the end of that file |
+| 3 Methodology | IR Chapter 3; correct Section 3.1.3 (SAM from increment one, two stacks); data gathering 3.2 and analysis 3.3 reused from the IR survey. **Done 2026-12-09:** docs/report/Chapters 1-3 revised.md (Chapters 1 to 3, section by section, REVISED or KEEP) |
 | 4 Design and implementation | design document Sections 1 to 14 (architecture, state table key schema and GSI as database design, status lifecycle, conditional writes, IAM matrix, scanners, remediator, approval flow, reporter and dashboard, packaging); Plan "Changes from the IR architecture"; deviations D1 to D12; redraw Figures 1 and 2 (plan correction "Architecture, Layer 1"); interface screenshots: dashboard, digest email and Slack, approval email and confirmation page, weekly summary |
 | 6 Conclusion | Critical evaluation from Chapter 5; limitations: designed estate, TEST timings, S8 unit-only, single account, open issues 29 and 30, D10, D12 (no Quick evaluation); recommendations: ticketing (R11 future work), multi-account through the region loop (side note 2), Config rule events for event-driven scanning (side note 5), stretch scanners, Trusted Advisor via Business Support+ |
-| Appendices | A PPF; B ethics form (the IR's fast-track approval covers the evaluation survey); C log sheets (6 meetings); D A3 poster; E Gantt chart (actual dates: build ahead of plan, then D11); F sample code (for example state.py conditional writes, the remediator's decision flow, evaluate.py scoring); G respondent demographic profile (from the survey) |
+| Appendices | A PPF; B ethics form (the IR's fast-track approval; confirm with the supervisor that it covers the UAT); C log sheets (6 meetings); D A3 poster; E Gantt chart (actual dates: build ahead of plan, then D11); F sample code (for example state.py conditional writes, the remediator's decision flow, evaluate.py scoring); G respondent demographic profile (the IR survey's 33 respondents and the three UAT testers) |
 
 ## 4. Still to come, and what each fills
 
@@ -185,7 +198,9 @@ Not in the repo: the demo video (recorded in Session 2, being edited).
 | Done 7 Dec | `evaluate.py anomalies --session s1-dry-run`, `score` rerun: S9 not detected | 5.3.6, outcomes 38 of 39 |
 | Done 6 Dec | Amazon Quick: trial account deleted unused in the belief it had no trial, trial forfeited; M4 bullet 8 met by the deletion (D12, docs/evidence/phase5/quick/) | Chapter 4: Chart.js is the only dashboard; Chapter 6 limitation. No Quick dashboard screenshots exist |
 | Done 7 Dec | December bill: no Amazon Quick line among 18 services | D12 and the one-off evaluation cost (15.10) |
-| After the supervisor replies | Survey: questionnaire, pilot, distribution, at least 30 responses, analysis | 5.2 T2, 5.3.8, Appendix G |
-| 13 Dec | Step 5.10: Cost Explorer for 1 to 6 Dec and 7 to 12 Dec; C range; W / C and U / C | 5.3.7, R12 |
+| Dropped 9 Dec (D13) | Evaluation survey | Replaced by the UAT |
+| Done 11-12 Dec | UAT: three sessions with the form, SUS scoring | 5.2.4, 5.3.9, Appendix H |
+| Done 10 Dec | Gantt chart of the actual schedule and its task table | 1.8.3 |
+| Due 14 Dec 10:00 | Step 5.10: Cost Explorer for 1 to 6 Dec and 7 to 12 Dec; C range; W / C and U / C (figures already in Chapter 5 from the 13 Dec exports, to be checked) | 5.3.7, R12 |
 | Optional | Session 3 screenshots of the dashboard, S8d request email and escalation email | 5.3.2 |
-| Optional | Demo video, edited (address bar and taskbar removed, approval links blurred) | Survey; viva |
+| Optional | Demo video, edited (address bar and taskbar removed, approval links blurred) | UAT task B4 (if not live); viva |
