@@ -892,7 +892,7 @@ Phase 5 runs the plan's scenario set and scores the framework against a ground t
 | 5.7 | 6 Dec | Step 4.8 Amazon Quick (closes M4 bullet 8). The trial account was deleted unused the same day in the belief it had no trial; trial forfeited (D12) | |
 | 5.8 | 6 Dec, after Session 3 | Final deployment, open issue 20 (Profile STANDARD, RdsEscalateAfterStops 3, Mode decided then) | |
 | 5.9 | 6 to 8 Dec | Evaluation survey: questionnaire and pilot ready by 6 Dec, sent 6 or 7 Dec, closed 8 Dec; analysis by 9 Dec | |
-| 5.10 | 13 Dec | Framework running cost (STANDARD, 7 to 12 Dec) and the cost-benefit figure (Section 15.10) | |
+| 5.10 | 14 Dec | Framework running cost (STANDARD, 7 to 12 Dec) and the cost-benefit figure (Section 15.10). Read on 14 Dec, because Cost Explorer still had 12 Dec incomplete on the 13th; computed by scripts/running_cost.py into docs/evidence/phase5/costs/running-cost.md | |
 | 5.11 | 9 to 14 Dec | M5 sign-off and final report; 15 Dec spare; submission 16 Dec | 6 |
 
 The M5 bullet 1 evidence is the commit time of scenarios/ground-truth.csv against the CloudTrail CreateStack time of Session 1's finops-scenarios stack. results.md also prints the file's SHA-256, so the scored file can be matched to the committed one.

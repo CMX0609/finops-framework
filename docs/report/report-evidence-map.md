@@ -111,7 +111,7 @@ Testers and audience: T1 and T2 are run by the developer (T1 on live AWS, T2 wit
 #### 5.3.7 Running cost (R12) and cost-benefit
 
 - Method: design document 15.6 (Cost Explorer by Project tag: finops-framework, finops-scenarios, untagged; TEST 1 to 6 Dec, STANDARD 7 to 12 Dec, monthly = daily average x 365 / 12) and 15.10 (C range, W = 22.8% session removal USD 32.47 per month, U = USD 9.636 idle t3.micro; report W / C and U / C as a break-even).
-- **Figures computed 13 Dec (Chapter 5, Table 29); Step 5.10 itself is due 14 Dec 10:00, so Table 29, the R12 row and 5.4 must be checked against its output.** Source: docs/evidence/phase5/costs/ce-20261207-12-standard.json and ce-20261201-06-test.json (Cost Explorer by Project tag and service, UnblendedCost, every day still Estimated). STANDARD 7-12 Dec: finops-framework USD 0.1624 (Secrets Manager 0.1409, S3 0.0215, DynamoDB 0.00001), untagged USD 0.0004, finops-scenarios 0; C = USD 0.823 to 0.825 a month. TEST 1-6 Dec: finops-framework 0.1980, untagged 0.5203 (Config 0.461, Cost Explorer 0.05), finops-scenarios 6.7412; USD 1.00 to 3.64 a month. W / C about 39 (W = 32.47); U / C about 11.7 (U = 9.636). R12 (Table 7 wording: near-zero running cost measured from tagged spend): met; most of it is the two Secrets Manager secrets.
+- **Final, Step 5.10 done 14 Dec** (`python scripts/running_cost.py`, docs/evidence/phase5/costs/running-cost.md). The figures drafted into Chapter 5 on 13 Dec came from a read where 12 Dec was still incomplete in Cost Explorer (USD 0.0137 instead of about 0.030), so they understated C by about 9%: **correct Table 29, the R12 row and 5.4.** STANDARD 7-12 Dec (ce-20261207-12-standard-20261214.json): finops-framework USD 0.1784 (Secrets Manager 0.1548, 86.8%; S3 0.0235; DynamoDB 0.00001), untagged framework services USD 0.0005, finops-scenarios 0, no partial day; **C = USD 0.904 to 0.907 a month.** TEST 1-6 Dec (ce-20261201-06-test.json): finops-framework 0.1980, untagged 0.5203 (Config 0.461, Cost Explorer 0.05), finops-scenarios 6.7412; USD 1.00 to 3.64 a month, not used for C. **W / C 35.8 to 35.9** (W = 32.47); **U / C 10.63 to 10.66** (U = 9.636); break-even 0.094 idle t3.micro a month. The weekly reporter's Cost Explorer call falls outside both windows (about USD 0.043 a month; C 0.948 to 0.950 with it). Every day still Estimated (pre-close). R12 (Table 7 wording: near-zero running cost measured from tagged spend): met; most of it is the two Secrets Manager secrets. The 13 Dec read ce-20261207-12-standard.json stays in the repo as evidence of the lag.
 - Context for the discussion: the Free Tier credit expired on 2026-11-09 because creating the Organization for IAM Identity Center ends it (D10, AWS Support case 179621297600323), so every figure is real billed spend; November's bill was USD 0.00 (credit covered USD 0.77); the account budget's 50% alert fired on 2026-12-04 at USD 5.20 (docs/evidence/phase5/budget-alert-50pct-20261204.png), most of it the evaluation estate, which is excluded from C.
 
 #### 5.3.8 User acceptance test (T3)
@@ -140,7 +140,7 @@ Testers and audience: T1 and T2 are run by the developer (T1 on live AWS, T2 wit
 | R9 audit trail in S3 | 31 and 29 audit records in the Session 2 and 3 captures; remediation-audit/ |
 | R10 single-command deployment | M4: framework delete and redeploy, us-east-1 clean deploy (docs/evidence/framework-redeploy-m4-20261201.md, us-east-1-clean-deploy-20261201.md) |
 | R11 email and instant messaging | Every digest by email and Slack; ticketing future work |
-| R12 near-zero running cost | 5.3.7: USD 0.82 to 0.83 a month on STANDARD, 87% Secrets Manager; met |
+| R12 near-zero running cost | 5.3.7: USD 0.90 to 0.91 a month on STANDARD (0.904 to 0.907), 87% Secrets Manager; met |
 | R13 quantified, double-digit savings | 22.8% (5.3.4); dashboard; weekly summary |
 | R14 modular components | One function per scanner, shared layer, two stacks (design document) |
 
@@ -201,6 +201,6 @@ Docs artifact "Final Report: Chapter 5 Result and Discussion", https://claude.ai
 | Dropped 9 Dec (D13) | Evaluation survey | Replaced by the UAT |
 | Done 11-12 Dec | UAT: three sessions with the form, SUS scoring | 5.2.4, 5.3.9, Appendix H |
 | Done 10 Dec | Gantt chart of the actual schedule and its task table | 1.8.3 |
-| Due 14 Dec 10:00 | Step 5.10: Cost Explorer for 1 to 6 Dec and 7 to 12 Dec; C range; W / C and U / C (figures already in Chapter 5 from the 13 Dec exports, to be checked) | 5.3.7, R12 |
+| Done 14 Dec | Step 5.10: C USD 0.904 to 0.907 a month, W / C 35.8 to 35.9, U / C 10.63 to 10.66 (running-cost.md). Chapter 5 Table 29, R12 row and 5.4 to be corrected from the 13 Dec draft | 5.3.7, R12 |
 | Optional | Session 3 screenshots of the dashboard, S8d request email and escalation email | 5.3.2 |
 | Optional | Demo video, edited (address bar and taskbar removed, approval links blurred) | UAT task B4 (if not live); viva |
